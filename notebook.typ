@@ -47,9 +47,9 @@ Most snippets assume the following macros.
 
 #sourcefile(INTRODUCTION_COLOR, "templates/proton_template.cpp", showrange: (1, 19))
 
-== Template (Baytoro)
+== Template (Khai)
 
-#sourcefile(INTRODUCTION_COLOR, "templates/baytoro_template.cpp", showrange: (1, 9))
+#sourcefile(INTRODUCTION_COLOR, "templates/khai_template.cpp", showrange: (1, 22))
 
 == Compilation
 
@@ -421,9 +421,41 @@ Stores a collection of lines. Given an x coordinate, returns the minimum y coord
 
 = Convolution
 
+Time complexities are $O(n log n)$ unless stated otherwise
+
 == Number Theoretic Transform
 
 #sourcefile(CONVOLUTION_COLOR, "convolution/ntt.cpp", showrange: (3, INFI))
+
+== FWHT (AND)
+
+#sourcefile(CONVOLUTION_COLOR, "convolution/and.cpp", showrange: (3, INFI))
+
+== FWHT (OR)
+
+#sourcefile(CONVOLUTION_COLOR, "convolution/or.cpp", showrange: (3, INFI))
+
+== FWHT (XOR)
+
+#sourcefile(CONVOLUTION_COLOR, "convolution/xor.cpp", showrange: (3, INFI))
+
+== FWHT (General; Slow)
+
+#sourcefile(CONVOLUTION_COLOR, "convolution/fwht_gen.cpp", showrange: (3, INFI))
+
+== GCD
+
+#sourcefile(CONVOLUTION_COLOR, "convolution/gcd.cpp", showrange: (3, INFI))
+
+== LCM
+
+#sourcefile(CONVOLUTION_COLOR, "convolution/lcm.cpp", showrange: (3, INFI))
+
+== Disjoint Subset Convolution
+
+Computes $C_k = sum_(i or j = k, i and j = 0) A_i B_j$ in $O(n log^2 (n))$
+
+#sourcefile(CONVOLUTION_COLOR, "convolution/disjoint_subset_conv.cpp", showrange: (3, INFI))
 
 = Math
 
@@ -494,13 +526,13 @@ $ f(n) = sum_(g | n) h(g) arrow.l.r h(n) = sum_(g | n) mu(n) f(n / g) $
 
 Consider sums of the form $f(n) = sum_(1 <= x <= n) g(x) h(floor(n / x))$.
 
-We observe that the size of $angle.l n angle.r = {floor(n / x) | x in [1, n] inter bb(Z)}$ is $O(sqrt(n))$.
+We observe that the size of $chevron.l n chevron.r = {floor(n / x) | x in [1, n] inter bb(Z)}$ is $O(sqrt(n))$.
 
 Furthermore, $floor(n / x) = v arrow.l.r floor(n / (v + 1)) < x <= floor(n / v)$. Thus, we can compute the sum above in $O(n^(1 / 2))$ time using prefix sums:
 
-$ f(n) = sum_(v in angle.l n angle.r) h(v) (G(floor(n / v)) - G(floor(n / (v + 1)))) $
+$ f(n) = sum_(v in chevron.l n chevron.r) h(v) (G(floor(n / v)) - G(floor(n / (v + 1)))) $
 
-In general, it is possible to compute $f(n) = sum_(1 <= x <= n) g(x) h(floor(n / x^k))$ in $O(n^(1 / (k + 1)))$ time, assuming $G(x)$ can be computed in $O(1)$. This is because the set $angle.l n angle.r_k = {floor(n / x^k) | x in [1, n] inter bb(Z)}$ has $O(n^(1 / (k + 1)))$ elements.
+In general, it is possible to compute $f(n) = sum_(1 <= x <= n) g(x) h(floor(n / x^k))$ in $O(n^(1 / (k + 1)))$ time, assuming $G(x)$ can be computed in $O(1)$. This is because the set $chevron.l n chevron.r_k = {floor(n / x^k) | x in [1, n] inter bb(Z)}$ has $O(n^(1 / (k + 1)))$ elements.
 
 #sourcefile(MATH_COLOR, "math/hypertech-normal.cpp", showrange: (10, 30))
 
@@ -521,7 +553,7 @@ $ = sum_(1 <= g <= n) sum_(1 <= g x' <= n) sum_(1 <= g y' <= n, gcd(g x', g y') 
 $ = sum_(1 <= g <= n) sum_(1 <= x' <= n / g) sum_(1 <= y' <= n / g, gcd(x', y') = 1) 1 $
 $ = sum_(1 <= g <= n) h(n / g) $
 
-We can compute $h$ in $O(n^(3 / 4))$ through a DP-like process accelerated with the normal-form hyperbola technique. Note that the values of $h$ required are exactly those in $angle.l n angle.r$.
+We can compute $h$ in $O(n^(3 / 4))$ through a DP-like process accelerated with the normal-form hyperbola technique. Note that the values of $h$ required are exactly those in $chevron.l n chevron.r$.
 
 $ h(n) = f(n) - sum_(2 <= g <= n) h(n / g) $
 
@@ -535,7 +567,7 @@ One can use the identity $1(n) = sum_(1 <= g <= n) M(n / g)$ to compute the Mert
 
 This allows us to compute $f$ given $h$ for the following case, as follows:
 
-$ h(n) = sum_(1 <= x <= n) mu(x) f(n / x) arrow.l.r f(n) = sum_(v in angle.l n angle.r) h(v) [M(floor(n / v)) - M(floor(n / (v + 1)))] $
+$ h(n) = sum_(1 <= x <= n) mu(x) f(n / x) arrow.l.r f(n) = sum_(v in chevron.l n chevron.r) h(v) [M(floor(n / v)) - M(floor(n / (v + 1)))] $
 
 Implementation is shown below:
 
@@ -564,7 +596,7 @@ It also includes some basic tools to handle polygons with lattice point coordina
 Some useful formulas:
 
 
-$ "Refl"_(arrow(u))^(-1) (arrow(x)) = angle.l arrow(u) dot arrow(x), arrow(u) times arrow(x) angle.r $
+$ "Refl"_(arrow(u))^(-1) (arrow(x)) = chevron.l arrow(u) dot arrow(x), arrow(u) times arrow(x) chevron.r $
 
 $ "45-degree Rotation (CCW) with scaling: " (x, y) arrow (x - y, x + y) $
 
