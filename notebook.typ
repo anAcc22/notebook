@@ -386,23 +386,68 @@ cost is $O((n + q) sqrt(n))$ calls to `add`/`del`; pick `block` $approx n / sqrt
 
 = Treap
 
+Both treaps below share the same layout. Always reassign the root, e.g.,
+`root = insert(root, ...)`. To add an aggregate (e.g., subtree sum) or a lazy tag:
+
+- *Aggregate:* add a field to `Node` (set it in the constructor), a null-safe
+  getter like `size`, and recompute it in `pull` from the node and its children.
+- *Lazy tag:* add a field to `Node` holding the identity (`0` for add). The tag
+  means "my children still owe this"; the node itself is already updated.
+- `apply(t, tag)`: update `t`'s own value _and_ its aggregate for the whole
+  subtree (e.g., `sum += add * size`), then combine `tag` into `t`'s tag.
+- `push(t)`: `apply` the tag to both children, then reset it to the identity.
+  Call it before reading or changing `t->l` or `t->r`.
+- `pull(t)`: call it after `t->l` or `t->r` changed. `split` and `merge`
+  already call `push` and `pull` in the right places.
+
 == Implicit Variant
 
-Elements are ordered by their (zero-indexed) position rather than by key, so
-`split(t, k)` puts the first `k` elements on the left. Always reassign the root:
-`root = insert(root, pos, x)`. The snippet supports lazy range addition, range
-reversal and range sum. To add your own:
-
-- store the aggregate in `Node` and recompute it in `pull`,
-- store the lazy tag in `Node`, apply it to a whole subtree in `apply`, and pass it
-  down in `push` (`push` is called before touching the children, `pull` after).
-
-Range operations go through `on_range`, e.g.,
+Elements are ordered by their (zero-indexed) position, so `split(t, k)` puts the
+first `k` elements on the left. The snippet supports lazy range addition, range
+reversal, range sum and range min. Range operations go through `on_range`, e.g.,
 `root = on_range(root, l, r, [&](Node *t) { apply(t, x, false); })`.
-For a key-ordered treap (a `set`), split by comparing `t->val` with the key
-instead of `size(t->l)` with `k`.
+
+How `on_range(root, l, r, f)` works: it cuts out positions `[l, r]` as a small
+treap, calls `f` on that small treap, then glues everything back and returns the
+new root. Inside `f`, positions start at 0 again. `apply(t, 0, true)` means
+"add 0 and reverse", i.e. just reverse.
+
+`first_min(t)` returns the position of the smallest value in `t`, even after
+reversals. It must `push` before going left or right, or a pending reversal sends
+it the wrong way.
+
+Example: sort the array using only "reverse a range". For each `i`, find where the
+minimum of `[i, n - 1]` is, then reverse from `i` to there.
+
+```cpp
+F(i, 0, n) { // NOTE: sorts using only range reversals
+  int pos;
+  // NOTE: first_min counts from the start of [i, n - 1], so add i
+  root = on_range(root, i, n - 1, [&](Node *t) {
+    pos = i + first_min(t);
+  });
+  // NOTE: reversing [i, pos] moves that minimum to index i
+  root = on_range(root, i, pos, [](Node *t) { apply(t, 0, true); });
+}
+```
 
 #sourcefile(TREAP_COLOR, "treap/implicit.cpp", showrange: (3, INFI))
+
+== Explicit Variant
+
+Elements are ordered by value, like a `multiset`, so `split(t, x)` puts the values
+`< x` on the left. Use it when you need to split or merge sets by value, or add to
+a range of values. For a plain sorted set, the order statistic tree is simpler.
+
+- Count values in `[lo, hi]`: `on_range(root, lo, hi, [&](Node *t) { cnt = size(t); })`.
+- Add `d` to values in `[lo, hi]`: `on_range(..., [&](Node *t) { apply(t, d); })`.
+
+_Warning:_ the values must stay sorted. Adding to a range is only safe if the
+changed values cannot pass the values outside the range, e.g., adding `d >= 0`
+to every value `>= lo` (use `hi = OO`), or adding to the whole treap.
+For example, values `1 5 6`, adding `10` to `[1, 5]` gives `11 15 6`, which is broken.
+
+#sourcefile(TREAP_COLOR, "treap/explicit.cpp", showrange: (3, INFI))
 
 == Cartesian Tree
 
