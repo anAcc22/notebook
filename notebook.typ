@@ -177,6 +177,55 @@ nodes (with one-indexing, the unused node `0` counts towards `comps`).
 
 #sourcefile(DSU_COLOR, "dsu/dsu.cpp", showrange: (3, INFI))
 
+== Rollback Variant
+
+Undo the latest unites. Save `t = snapshot()`, do some unites, then call
+`rollback(t)` to go back. Failed unites are not recorded, so you do not need to
+count them. Typical uses: divide and conquer over queries, and checking if a set
+of edges can all be in some MST.
+
+#sourcefile(DSU_COLOR, "dsu/rollback_dsu.cpp", showrange: (3, INFI))
+
+=== Offline Dynamic Connectivity
+
+Edges are added and removed over time, and we answer queries in between. Read
+all operations first. Operation `t` is time `t`. An edge exists from the time it
+is added until the time before it is removed. Each such interval goes onto
+$O(log q)$ nodes of a segment tree over time. A DFS on that tree unites a node's
+edges on the way down and rolls them back on the way up. At leaf `t`, `dsu` holds
+exactly the edges alive at time `t`. Total $O(q log q log n)$.
+
+Converting add/remove operations into intervals (assumes the same edge is never
+alive twice at once):
+
+```cpp
+map<ii, int> start; // NOTE: {min(u, v), max(u, v)} -> time added
+// "+ u v" at time t: start[e] = t;
+// "- u v" at time t: st.add_edge(start[e], t - 1, u, v);
+//                    start.erase(e);
+// NOTE: after all q operations, close the edges still alive
+for (auto [e, s] : start) st.add_edge(s, q - 1, e[0], e[1]);
+st.run([&](int t) { ans[t] = st.dsu.comps; });
+```
+
+The same idea works for any structure that supports undo, e.g., bipartiteness
+with the weighted DSU (no path compression, plus rollback).
+
+#sourcefile(DSU_COLOR, "dsu/segtree_on_time.cpp", showrange: (3, INFI))
+
+== Weighted Variant
+
+Handles facts of the form $h_x - h_y = d$ for unknown values $h$. `add_fact`
+returns `false` if the fact contradicts the earlier ones. `diff(x, y)` returns
+$h_x - h_y$, or `nullopt` if it is not known yet. Example: "x is d cm taller than
+y", find the first wrong statement.
+
+For parity facts ("same" = 0, "different" = 1), follow the comment at the top.
+Use it to check if a graph is still bipartite after each added edge: every edge
+says "different".
+
+#sourcefile(DSU_COLOR, "dsu/weighted_dsu.cpp", showrange: (3, INFI))
+
 == Persistent Variant
 
 Check if two nodes are connected at some point in time, e.g., binary search for the
@@ -326,6 +375,20 @@ parallel edges correct. The _2-edge-connected components_ are the components lef
 after deleting all bridges.
 
 #sourcefile(GRAPH_COLOR, "graphs/bridges.cpp", showrange: (3, INFI))
+
+=== Bridges While Adding Edges (Offline)
+
+Counts the bridges after each edge is added. All edges must be known in advance.
+Build a spanning forest from the edges in the order they are added. An edge in the
+forest is a new bridge. Any other edge closes a cycle, so the forest edges on its
+path stop being bridges. `head` skips edges that are already dead, so the total
+is $O((n + m) alpha(n))$. Uses `DSU` from above.
+
+For edge _deletions_, reverse time. List the edges that are never deleted first,
+then the deleted ones from last deleted to first deleted. The answer after
+deleting `k` edges is the value returned by `add(m - k - 1)` (0 if `k = m`).
+
+#sourcefile(GRAPH_COLOR, "graphs/incremental_bridges.cpp", showrange: (3, INFI))
 
 == Cut Vertices
 
