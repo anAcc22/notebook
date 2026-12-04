@@ -13,11 +13,10 @@ struct Fenwick {
     for (; r > 0; r -= lso(r)) sum += tree[r];
     return sum;
   }
-  T query(int l, int r) {
+  T query(int l, int r) { // NOTE: inclusive [l, r]
     return prefix(r + 1) - prefix(l);
-  } // [l, r]
-  // NOTE: min i with sum of [0, i] >= x (n if none), needs a[i] >=
-  // 0
+  }
+  // NOTE: min i with sum of [0, i] >= x (n if none), all a[i] >= 0
   int lower_bound(T x) {
     int pos = 0;
     for (int pw = bit_floor(tree.size()); pw; pw /= 2) {

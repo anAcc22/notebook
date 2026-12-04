@@ -1,8 +1,7 @@
 #include "../templates/base_template.hpp"
 
-// NOTE: leaves are 0..n-1; every successful `unite` creates a new
-// node
-//       (with the edge weight) whose children are the two old roots
+// NOTE: leaves are 0..n-1; every successful `unite` creates a
+//       new node whose children are the two old roots
 struct KRT {
   V<int> top;   // NOTE: dsu over KRT nodes, top[x] == x => root
   V<ll> weight; // NOTE: weight of the edge that created the node

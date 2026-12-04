@@ -1,7 +1,6 @@
 #include "../templates/base_template.hpp"
 
-// NOTE: 0-indexed, O(1) query for idempotent ops (min, max, gcd, &,
-// |)
+// NOTE: O(1) query for idempotent ops (min, max, gcd, &, |)
 template <typename T>
 struct SparseTable {
   static T op(T x, T y) { return min(x, y); } // WARN: rmb to tweak

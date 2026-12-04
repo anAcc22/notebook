@@ -4,8 +4,9 @@
 //       roots[k] is version k, old versions are never modified
 template <typename T>
 struct PersistentSegTree {
-  static constexpr T ID = 0;              // WARN: identity
-  static T op(T x, T y) { return x + y; } //       of `op`
+  // WARN: rmb to tweak both, ID must be the identity of `op`
+  static constexpr T ID = 0;
+  static T op(T x, T y) { return x + y; }
   struct Node {
     T val;
     Node *l = nullptr, *r = nullptr;
@@ -36,8 +37,7 @@ struct PersistentSegTree {
     return op(query(u->l, tl, tm, l, r),
               query(u->r, tm + 1, tr, l, r));
   }
-  Node *update(Node *root, int pos,
-               T val) { // NOTE: returns new root
+  Node *update(Node *root, int pos, T val) { // NOTE: new root
     return update(root, 0, n - 1, pos, val);
   }
   T query(Node *root, int l, int r) {

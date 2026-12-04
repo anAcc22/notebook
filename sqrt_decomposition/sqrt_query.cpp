@@ -1,7 +1,6 @@
 #include "../templates/base_template.hpp"
 
-struct Blocks { // NOTE: 0-indexed point add, range sum in
-                // O(sqrt(n))
+struct Blocks { // NOTE: point add, range sum in O(sqrt(n))
   int block;
   V<ll> a, sum;
   Blocks(const V<ll> &a, int block = 250)

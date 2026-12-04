@@ -2,8 +2,8 @@
 
 // NOTE: #pairs i < j with a[i] > a[j]; sorts `a` as a side effect
 ll inversions(auto &a) {
-  auto solve
-      = [&](this auto &&solve, int l, int r) -> ll { // [l, r)
+  // NOTE: counts inversions in a[l, r) and sorts it
+  auto solve = [&](this auto &&solve, int l, int r) -> ll {
     if (r - l <= 1) return 0;
     int m = midpoint(l, r);
     ll ans = solve(l, m) + solve(m, r);

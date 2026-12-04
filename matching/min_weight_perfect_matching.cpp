@@ -1,7 +1,6 @@
 #include "../templates/base_template.hpp"
 
-// NOTE: 0-indexed n x m cost matrix `a` with n <= m, O(n^2 m);
-// returns
+// NOTE: n x m cost matrix `a`, n <= m, O(n^2 m); returns
 //       {min total cost, col[i] = column assigned to row i}
 template <typename T>
 pair<T, V<int>> hungarian(const V<V<T>> &a) {

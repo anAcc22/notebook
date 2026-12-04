@@ -16,8 +16,7 @@ struct Trie { // NOTE: lowercase letters, node 0 is the root
     }
     nodes[u].prefix_cnt++, nodes[u].end_cnt++;
   }
-  int count_prefix(
-      const string &s) { // NOTE: #words starting with s
+  int count_prefix(const string &s) { // NOTE: #words with prefix s
     int u = 0;
     for (char ch : s) {
       u = nodes[u].nxt[ch - 'a'];

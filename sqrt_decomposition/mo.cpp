@@ -1,8 +1,7 @@
 #include "../templates/base_template.hpp"
 
-// NOTE: 0-indexed inclusive queries {l, r}; add(i)/del(i) move
-// index i
-//       in/out of the current window, get() returns its answer
+// NOTE: inclusive queries {l, r}; add(i)/del(i) move index i
+//       in/out of the window, get() returns the window's answer
 V<ll> mo(const V<ii> &queries, auto add, auto del, auto get,
          int block = 450) {
   V<int> order(S(queries));

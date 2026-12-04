@@ -43,6 +43,17 @@ Most snippets assume the following macros.
 
 #sourcefile(INTRODUCTION_COLOR, "templates/base_template.cpp", showrange: (1, 43))
 
+== Template Gotchas
+
+- Single capital letters are macros. Never use them as names. `int L = 0;`
+  becomes `int lower_bound = 0;`.
+- `F`, `G` and `H` loop variables are `ll`, and so is `S(a)`. Mixing them with
+  `int` breaks `min`/`max` (e.g., `min(S(a), n)` needs `n` to be `ll`).
+- `1 << k` is an `int`. Use `1LL << k` when `k >= 31`.
+- `oo` is for `int`, `OO` is for `ll`. `oo + oo` does not overflow.
+- `memset(a, 0x3f, sizeof a)` fills an `int` array with `oo` and an `ll` array
+  with `OO`. For `std::array`, use `a.data()`.
+
 == Template (Proton)
 
 #sourcefile(INTRODUCTION_COLOR, "templates/proton_template.cpp", showrange: (1, 19))
@@ -53,18 +64,27 @@ Most snippets assume the following macros.
 
 == Compilation
 
-For convenience, in the `.bashrc`, you may want to define
+Put these in `.bashrc`. Use `g` to check the speed. Use `gd` when debugging: it
+is slow, but it catches out-of-bounds accesses and undefined behaviour.
+
 ```bash
-alias g='compile_and_run_cpp'
+g() { g++ -std=c++23 -O2 -Wall -Wextra -o out "$1" && ./out; }
+gd() {
+  g++ -std=c++23 -g -Wall -Wextra -D_GLIBCXX_DEBUG \
+    -fsanitize=address,undefined -o out "$1" && ./out
+}
 ```
 
-where `compile_and_run_cpp` is defined as:
+Usage: `g a.cpp < in`.
 
-```bash
-compile_and_run_cpp() {
-    g++ -fsanitize=undefined -std=c++23 -Werror=uninitialized \
-        -Winvalid-pch -Wall -Wextra -o out "$1" && ./out
-}
+== Pragmas
+
+Put these above `#include`. They help with `bitset` and simple loops. If you
+get a runtime error on the judge, remove `avx2` (the CPU may not support it).
+
+```cpp
+#pragma GCC optimize("O3,unroll-loops")
+#pragma GCC target("avx2,bmi,bmi2,popcnt,lzcnt")
 ```
 
 == I/O
@@ -76,6 +96,31 @@ cin.tie(nullptr)->sync_with_stdio(false);
 ```
 
 Regarding interactive problems, remember to flush the stream using `endl`!
+
+== Bit Tricks
+
+```cpp
+for (ll s = m; s; s = (s - 1) & m) {} // NOTE: non-empty submasks
+// NOTE: over all m, this is O(3^n) in total
+i ^ (i >> 1)        // NOTE: Gray code, neighbours differ by 1 bit
+__lg(x)             // NOTE: floor(log2(x)), x > 0
+countr_zero(ul(x))  // NOTE: trailing zeros, x != 0
+bit_ceil(ul(x))     // NOTE: smallest power of 2 >= x
+```
+
+The template also has `pop(x)` (set bits), `lso(x)` (lowest set bit),
+`Z(x, i)` (bit `i` of `x`) and `W(x, y)` (`x` contains all bits of `y`).
+
+== Coordinate Compression
+
+Maps values to `0, 1, ..., S(b) - 1` while keeping their order. `b[a[i]]` gives
+back the original value.
+
+```cpp
+auto b = a;
+O(b); // NOTE: sort and remove duplicates
+for (ll &x : a) x = R::lower_bound(b, x) - B(b);
+```
 
 == Order Statistic Tree
 
@@ -95,6 +140,33 @@ While this slows down `unordered_map` a little, it helps prevent hacks.
 `gen` is already declared in the template. To produce a random integer in the
 closed interval $[l, r]$, use `uniform_int_distribution<ll>(l, r)(gen)`. To shuffle,
 use `R::shuffle(a, gen)`.
+
+== Python
+
+```python
+import sys
+from math import isqrt, gcd, lcm, comb
+from fractions import Fraction
+from decimal import Decimal, getcontext
+
+input = sys.stdin.readline  # NOTE: fast, but keeps the '\n'
+sys.setrecursionlimit(1 << 25)
+sys.set_int_max_str_digits(0)  # NOTE: int(s) on long strings
+getcontext().prec = 100  # NOTE: significant digits of Decimal
+
+isqrt(n)  # NOTE: exact floor(sqrt(n)), works for huge n
+Fraction(1, 3) + Fraction(1, 6)  # NOTE: exact, gives 1/2
+pow(a, -1, m)  # NOTE: modular inverse
+print(f"{Decimal(2).sqrt():.6f}")
+```
+
+Deep recursion can still crash. If so, run `main` with a bigger stack.
+
+```python
+import threading
+threading.stack_size(1 << 27)
+threading.Thread(target=main).start()
+```
 
 = Disjoint Set Union
 
