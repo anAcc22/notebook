@@ -54,6 +54,7 @@ int main() {
       if (par[u] != v) {
         par[v] = u, depth[v] = depth[u] + 1;
         int child = self(self, v);
+        subtree += child;
         if (child > max_child) max_child = child, heavy[u] = v;
       }
     return subtree;
