@@ -1,54 +1,26 @@
 #include "../templates/base_template.hpp"
 
-struct Data {
-  vector<int> raw;
-};
-template <typename T = Data>
-class MergeSortTree {
+// NOTE: 0-indexed, static, O(n log n) memory, O(log^2 n) query
+template <typename T>
+struct MergeSortTree {
   int n;
-  vector<T> a, tree;
-  void build(int i, int l, int r) {
-    if (l == r) tree[i] = a[l];
-    else {
-      int m = (l + r) / 2;
-      build(2 * i, l, m);
-      build(2 * i + 1, m + 1, r);
-      tree[i] = conquer(tree[2 * i], tree[2 * i + 1]);
+  V<V<T>> tree; // NOTE: sorted values of each node's range
+  MergeSortTree(const V<T> &a) : n(S(a)), tree(2 * n) {
+    F(i, 0, n) tree[n + i] = { a[i] };
+    H(i, n - 1, 1) {
+      R::merge(tree[2 * i], tree[2 * i + 1],
+               back_inserter(tree[i]));
     }
   }
-  void update(int i, int tl, int tr, int pos, T val) {
-    if (tl == tr) tree[i] = val;
-    else {
-      int tm = (tl + tr) / 2;
-      if (pos <= tm) update(2 * i, tl, tm, pos, val);
-      else update(2 * i + 1, tm + 1, tr, pos, val);
-      tree[i] = conquer(tree[2 * i], tree[2 * i + 1]);
+  int count_le(int l, int r, T x) { // NOTE: #a[i] <= x in [l, r]
+    int ans = 0;
+    auto cnt = [&](int i) {
+      return R::upper_bound(tree[i], x) - B(tree[i]);
+    };
+    for (l += n, r += n + 1; l < r; l /= 2, r /= 2) {
+      if (l & 1) ans += cnt(l++);
+      if (r & 1) ans += cnt(--r);
     }
-  }
-  int query(int i, int tl, int tr, int l, int r, int x) {
-    if (l > r) return {}; // WARN: depends on `conquer`
-    if (l == tl && r == tr) {
-      int pos = upper_bound(A(tree[i].raw), x) - begin(tree[i].raw);
-      return pos;
-    }
-    int tm   = (tl + tr) / 2;
-    int lans = query(2 * i, tl, tm, l, min(r, tm), x);
-    int rans = query(2 * i + 1, tm + 1, tr, max(l, tm + 1), r, x);
-    return lans + rans;
-  }
-
-public:
-  MergeSortTree(vector<T> &a)
-      : a(a) {
-    n = ssize(a);
-    tree.assign(4 * n, {});
-    build(1, 0, n - 1);
-  }
-  T conquer(Data x, Data y) { // WARN: rmb to tweak
-    Data ans;
-    merge(A(x.raw), A(y.raw), back_inserter(ans.raw));
     return ans;
   }
-  void update(int pos, T val) { update(1, 0, n - 1, pos, val); }
-  int query(int l, int r, int x) { return query(1, 0, n - 1, l, r, x); }
 };

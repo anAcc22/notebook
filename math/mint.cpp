@@ -1,83 +1,35 @@
 #include "../templates/base_template.hpp"
 
-class Mint {
-  constexpr ll mod(ll x) const {
-    if (x < 0) x += MOD;
-    return x >= MOD ? x % MOD : x;
-  }
-
-public:
+struct Mint {
   static constexpr ll MOD = 1'000'000'007; // WARN: rmb to tweak
-  ll v;
-  constexpr ll pow(ll p) const {
-    if (!p) return 1;
-    ll ans = pow(p / 2);
-    return mod(p & 1 ? v * mod(ans * ans) : mod(ans * ans));
+  ll v; // NOTE: always in [0, MOD)
+  constexpr Mint(ll x = 0) : v(x % MOD) { v += v < 0 ? MOD : 0; }
+  constexpr Mint pow(ll p) const {
+    Mint ans = 1, b = *this;
+    for (; p; p /= 2, b *= b)
+      if (p & 1) ans *= b;
+    return ans;
   }
-  constexpr ll i() const { return pow(MOD - 2); }
-  constexpr Mint(ll v = 0)
-      : v(mod(v)) {}
-  constexpr Mint(const Mint &x)
-      : v(x.v) {}
-  constexpr Mint &operator++() {
-    v = mod(v + 1);
+  constexpr Mint inv() const { return pow(MOD - 2); } // MOD prime
+  constexpr Mint &operator+=(Mint o) {
+    v += o.v - MOD, v += v < 0 ? MOD : 0;
     return *this;
   }
-  constexpr Mint operator++(int) {
-    Mint _ = *this;
-    ++(*this);
-    return _;
-  }
-  constexpr Mint &operator--() {
-    v = mod(v - 1);
+  constexpr Mint &operator-=(Mint o) {
+    v -= o.v, v += v < 0 ? MOD : 0;
     return *this;
   }
-  constexpr Mint operator--(int) {
-    Mint _ = *this;
-    --(*this);
-    return _;
+  constexpr Mint &operator*=(Mint o) {
+    return v = v * o.v % MOD, *this;
   }
-  constexpr Mint &operator=(const Mint &y) {
-    v = y.v;
-    return *this;
+  constexpr Mint &operator/=(Mint o) { return *this *= o.inv(); }
+  constexpr Mint operator-() const { return Mint() - *this; }
+  friend constexpr Mint operator+(Mint a, Mint b) { return a += b; }
+  friend constexpr Mint operator-(Mint a, Mint b) { return a -= b; }
+  friend constexpr Mint operator*(Mint a, Mint b) { return a *= b; }
+  friend constexpr Mint operator/(Mint a, Mint b) { return a /= b; }
+  friend constexpr bool operator==(Mint a, Mint b) = default;
+  friend ostream &operator<<(ostream &os, Mint x) {
+    return os << x.v;
   }
-  constexpr Mint &operator+=(const Mint &y) {
-    v = mod(v + y.v);
-    return *this;
-  }
-  constexpr Mint &operator-=(const Mint &y) {
-    v = mod(v - y.v);
-    return *this;
-  }
-  constexpr Mint &operator*=(const Mint &y) {
-    v = mod(v * y.v);
-    return *this;
-  }
-  constexpr Mint &operator/=(const Mint &y) {
-    v = mod(v * y.i());
-    return *this;
-  }
-  friend constexpr Mint operator+(Mint x, const Mint &y) {
-    x += y;
-    return x;
-  }
-  friend constexpr Mint operator-(Mint x, const Mint &y) {
-    x -= y;
-    return x;
-  }
-  friend constexpr Mint operator*(Mint x, const Mint &y) {
-    x *= y;
-    return x;
-  }
-  friend constexpr Mint operator/(Mint x, const Mint &y) {
-    x /= y;
-    return x;
-  }
-  friend constexpr bool operator==(const Mint &x, const Mint &y) {
-    return x.v == y.v;
-  }
-  friend constexpr bool operator!=(const Mint &x, const Mint &y) {
-    return x.v != y.v;
-  }
-  friend ostream &operator<<(ostream &os, const Mint &x) { return os << x.v; }
 };

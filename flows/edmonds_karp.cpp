@@ -1,41 +1,30 @@
 #include "../templates/base_template.hpp"
 
-int n;
-
-int main() {
-  V adj(n, V()), cap(n, V(n, 0));
-
-  auto bfs = [&](int s, int t, vector<int> &par) -> int {
-    par.assign(ssize(adj), -1), par[s] = -2;
-    queue<ii> q;
-    q.push({ s, oo });
-    while (!empty(q)) {
-      auto [u, flow] = q.front();
-      q.pop();
-      for (auto &v : adj[u]) {
-        if (par[v] != -1 || cap[u][v] == 0) continue;
-        par[v]       = u;
-        int new_flow = min(flow, cap[u][v]);
-        if (v == t) return new_flow;
-        q.push({ v, new_flow });
+// NOTE: O(V^3 E), for small dense graphs; add an edge u -> v with
+//       cap[u][v] += c, cap[u][v] is the RESIDUAL capacity
+//       afterwards
+struct EdmondsKarp {
+  int n;
+  V<V<ll>> cap;
+  V<int>
+      parent; // NOTE: after max_flow, >= 0 iff on the source side
+  EdmondsKarp(int n) : n(n), cap(n, V<ll>(n)) {}
+  ll max_flow(int s, int t) {
+    for (ll flow = 0;;) {
+      parent.assign(n, -1), parent[s] = s;
+      V<int> q{ s };
+      F(i, 0, S(q)) F(v, 0, n) {
+        if (parent[v] < 0 && cap[q[i]][v] > 0)
+          parent[v] = q[i], q.P(v);
       }
-    }
-    return 0;
-  };
-
-  // WARN: you may need to alter `int` to `ll` depending on the max flow
-  auto max_flow = [&](int s, int t) -> int {
-    int flow = 0, new_flow = 0;
-    vector par(ssize(adj), 0);
-    while ((new_flow = bfs(s, t, par))) {
-      flow += new_flow;
-      int u = t;
-      while (u != s) {
-        int pu = par[u];
-        cap[pu][u] -= new_flow, cap[u][pu] += new_flow;
-        u = pu;
+      if (parent[t] < 0) return flow;
+      ll add = OO;
+      for (int v = t; v != s; v = parent[v])
+        ckmn(add, cap[parent[v]][v]);
+      for (int v = t; v != s; v = parent[v]) {
+        cap[parent[v]][v] -= add, cap[v][parent[v]] += add;
       }
+      flow += add;
     }
-    return flow;
-  };
-}
+  }
+};

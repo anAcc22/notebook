@@ -1,90 +1,46 @@
 #include "../templates/base_template.hpp"
 
+// NOTE: 0-indexed, point assign, inclusive range query, O(log n);
+//       roots[k] is version k, old versions are never modified
 template <typename T>
-class PersistentTree {
+struct PersistentSegTree {
+  static constexpr T ID = 0;              // WARN: identity
+  static T op(T x, T y) { return x + y; } //       of `op`
   struct Node {
-    Node *l, *r;
-    T s;
-    Node(T s)
-        : l(nullptr)
-        , r(nullptr)
-        , s(s) {}
-    Node(Node *u)
-        : l(u->l)
-        , r(u->r)
-        , s(u->s) {}
-    Node(Node *l, Node *r)
-        : l(l)
-        , r(r)
-        , s() { // WARN: depends on `conquer`
-      if (!l && r) s = r->s;
-      if (l && !r) s = l->s;
-      if (l && r) s = conquer(l->s, r->s);
-    }
+    T val;
+    Node *l = nullptr, *r = nullptr;
   };
-  int n = 0;
-  vector<Node *> roots;
-  Node *build(const vector<T> &a, int tl, int tr) {
-    if (tl == tr) return new Node(a[tl]);
-    int tm = (tl + tr) / 2;
-    return new Node(build(a, tl, tm), build(a, tm + 1, tr));
+  int n;
+  V<Node *> roots;
+  PersistentSegTree(const V<T> &a)
+      : n(S(a)), roots{ build(a, 0, n - 1) } {}
+  Node *pull(Node *l, Node *r) {
+    return new Node{ op(l->val, r->val), l, r };
+  }
+  Node *build(const V<T> &a, int tl, int tr) {
+    if (tl == tr) return new Node{ a[tl] };
+    int tm = midpoint(tl, tr);
+    return pull(build(a, tl, tm), build(a, tm + 1, tr));
+  }
+  Node *update(Node *u, int tl, int tr, int pos, T val) {
+    if (tl == tr) return new Node{ val };
+    int tm = midpoint(tl, tr);
+    if (pos <= tm)
+      return pull(update(u->l, tl, tm, pos, val), u->r);
+    return pull(u->l, update(u->r, tm + 1, tr, pos, val));
   }
   T query(Node *u, int tl, int tr, int l, int r) {
-    if (l > r) return {}; // WARN: depends on `conquer`
-    if (l == tl && r == tr) return u->s;
-    int tm = (tl + tr) / 2;
-    T ls   = query(u->l, tl, tm, l, min(r, tm));
-    T rs   = query(u->r, tm + 1, tr, max(l, tm + 1), r);
-    return conquer(ls, rs);
+    if (r < tl || tr < l) return ID;
+    if (l <= tl && tr <= r) return u->val;
+    int tm = midpoint(tl, tr);
+    return op(query(u->l, tl, tm, l, r),
+              query(u->r, tm + 1, tr, l, r));
   }
-  Node *update(Node *u, int tl, int tr, int pos, T s) {
-    if (tl == tr) return new Node(s);
-    int tm = (tl + tr) / 2;
-    if (pos <= tm) return new Node(update(u->l, tl, tm, pos, s), u->r);
-    else return new Node(u->l, update(u->r, tm + 1, tr, pos, s));
+  Node *update(Node *root, int pos,
+               T val) { // NOTE: returns new root
+    return update(root, 0, n - 1, pos, val);
   }
-
-public:
-  PersistentTree(vector<T> &a, int root_cnt, int init)
-      : roots(root_cnt) {
-    n           = ssize(a);
-    roots[init] = build(a, 0, n - 1);
+  T query(Node *root, int l, int r) {
+    return query(root, 0, n - 1, l, r);
   }
-  static T conquer(T x, T y) { // WARN: rmb to tweak
-    return x + y;
-  }
-  void update(int root, int pos, T s) {
-    roots[root] = update(roots[root], 0, n - 1, pos, s);
-  }
-  void cpy_root(int src, int dst) { roots[dst] = new Node(roots[src]); }
-  T query(int root, int l, int r) { return query(roots[root], 0, n - 1, l, r); }
 };
-
-int n, q, qtype, root_cnt = 0, QMAX = 100'000;
-
-int main() {
-  cin.tie(nullptr)->sync_with_stdio(false);
-
-  cin >> n;
-  V a(n + 1, 0LL);
-
-  G(i, 1, n) cin >> a[i];
-  PersistentTree ptree(a, QMAX + 1, root_cnt);
-
-  cin >> q;
-
-  while (q--) {
-    cin >> qtype;
-    if (qtype == 1) {
-      int idx, v;
-      cin >> idx >> v, root_cnt++;
-      ptree.cpy_root(root_cnt - 1, root_cnt);
-      ptree.update(root_cnt, idx, v);
-    } else {
-      int hist_num, l, r;
-      cin >> hist_num >> l >> r;
-      cout << ptree.query(hist_num, l, r) << '\n';
-    }
-  }
-  return 0;
-}

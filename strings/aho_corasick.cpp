@@ -1,40 +1,38 @@
 #include "../templates/base_template.hpp"
 
-const int NMAX = 1'000 * 100; // WARN: rmb to tweak
-
-int trie[NMAX + 1][26], fail[NMAX + 1], stop[NMAX + 1], idx;
-
-void insert(const string &s) {
-  int i = 0;
-  for (auto &c : s) {
-    if (!trie[i][c - 'a']) trie[i][c - 'a'] = ++idx;
-    i = trie[i][c - 'a'];
+struct AhoCorasick { // NOTE: lowercase letters, node 0 is the root
+  V<array<int, 26>> nxt = V<array<int, 26>>(1); // NOTE: 0 = none
+  V<int> link = V<int>(1); // NOTE: longest proper suffix in trie
+  V<int> out = V<int>(1);  // NOTE: #patterns that are suffixes
+  void insert(const string &s) {
+    int u = 0;
+    for (char ch : s) {
+      int c = ch - 'a';
+      if (!nxt[u][c]) {
+        nxt[u][c] = S(nxt), nxt.P({}), link.P(0), out.P(0);
+      }
+      u = nxt[u][c];
+    }
+    out[u]++;
   }
-  stop[i] = true;
-}
-void build() { // NOTE: construct suffix link(s)
-  queue<int> q;
-  for (int i = 0; i < 26; i++)
-    if (trie[0][i]) q.push(trie[0][i]);
-  while (!empty(q)) {
-    int u = q.front();
-    q.pop();
-    stop[u] |= stop[fail[u]];
-    for (int i = 0; i < 26; i++) {
-      if (trie[u][i]) {
-        fail[trie[u][i]] = trie[fail[u]][i];
-        q.push(trie[u][i]);
-      } else {
-        trie[u][i] = trie[fail[u]][i];
+  void build() { // NOTE: call once, after all insertions
+    V<int> q{ 0 };
+    F(i, 0, S(q)) {
+      int u = q[i];
+      F(c, 0, 26) {
+        int v = nxt[u][c];
+        if (!v) nxt[u][c] = nxt[link[u]][c];
+        else {
+          link[v] = u ? nxt[link[u]][c] : 0;
+          out[v] += out[link[v]], q.P(v);
+        }
       }
     }
   }
-}
-bool search(const string &s) {
-  int i = 0;
-  for (auto &c : s) {
-    i = trie[i][c - 'a'];
-    if (stop[i]) return true;
+  ll count(const string &s) { // NOTE: total #matches of patterns
+    ll res = 0;
+    int u = 0;
+    for (char ch : s) u = nxt[u][ch - 'a'], res += out[u];
+    return res;
   }
-  return false;
-}
+};

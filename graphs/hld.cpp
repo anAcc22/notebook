@@ -1,84 +1,46 @@
 #include "../templates/base_template.hpp"
 
-template <typename T>
-class SegTree {
-  int n;
-  vector<T> a, tree;
-  void build() {
-    for (int i = n - 1; i >= 1; --i) {
-      tree[i] = conquer(tree[i << 1], tree[(i << 1) ^ 1]);
+// NOTE: node u lives at position pos[u] of your segment tree;
+//       subtree of u = positions [pos[u], pos[u] + size[u])
+struct HLD {
+  V<int> parent, depth, size, heavy, head, pos;
+  HLD(const V<V<int>> &adj, int root = 0)
+      : parent(S(adj), -1), depth(S(adj)), size(S(adj), 1),
+        heavy(S(adj), -1), head(S(adj)), pos(S(adj)) {
+    int timer = 0;
+    dfs_size(adj, root), dfs_decompose(adj, root, root, timer);
+  }
+  void dfs_size(const V<V<int>> &adj, int u) {
+    for (int v : adj[u]) {
+      if (v == parent[u]) continue;
+      parent[v] = u, depth[v] = depth[u] + 1;
+      dfs_size(adj, v), size[u] += size[v];
+      if (heavy[u] == -1 || size[v] > size[heavy[u]]) heavy[u] = v;
     }
   }
-
-public:
-  SegTree(vector<T> &a)
-      : a(a) {
-    n = ssize(a);
-    tree.assign(2 * n, {});
-    for (int i = 0; i < n; i++) tree[i + n] = a[i];
-    build();
-  }
-  T conquer(T x, T y) { // WARN: rmb to tweak
-    return max(x, y);
-  }
-  void update(int i, T val) {
-    for (tree[i += n] = val; i > 1; i >>= 1) {
-      tree[i >> 1] = conquer(tree[i], tree[i ^ 1]);
+  void dfs_decompose(const V<V<int>> &adj, int u, int h,
+                     int &timer) {
+    head[u] = h, pos[u] = timer++;
+    if (heavy[u] != -1) dfs_decompose(adj, heavy[u], h, timer);
+    for (int v : adj[u]) {
+      if (v != parent[u] && v != heavy[u])
+        dfs_decompose(adj, v, v, timer);
     }
   }
-  T query(int l, int r) {
-    T ans = numeric_limits<T>::min(); // WARN: depends on `conquer`
-    for (l += n, r += n + 1; l < r; l >>= 1, r >>= 1) {
-      if (l & 1) ans = conquer(ans, tree[l++]);
-      if (r & 1) ans = conquer(ans, tree[--r]);
-    }
-    return ans;
-  }
-};
-
-int n;
-constexpr int NMAX = 100'000;
-
-int main() {
-  // WARN: assumes zero-indexed nodes
-  V adj(n, V());
-
-  V raw(n), s(n); // NOTE: `s` contains the value in each node
-  array<int, NMAX> par{}, depth{}, heavy{}, head{}, pos{};
-  fill(A(heavy), -1);
-  int cur_pos = 0;
-
-  auto dfs = [&](auto self, int u) -> int {
-    int subtree = 1, max_child = 0;
-    for (auto &v : adj[u])
-      if (par[u] != v) {
-        par[v] = u, depth[v] = depth[u] + 1;
-        int child = self(self, v);
-        subtree += child;
-        if (child > max_child) max_child = child, heavy[u] = v;
-      }
-    return subtree;
-  };
-  dfs(dfs, 0);
-
-  auto dc = [&](auto self, int u, int h) -> void {
-    head[u] = h, pos[u] = cur_pos, raw[cur_pos] = s[u], cur_pos++;
-    if (heavy[u] != -1) self(self, heavy[u], h);
-    for (auto &v : adj[u])
-      if (par[u] != v && v != heavy[u]) {
-        self(self, v, v);
-      }
-  };
-  dc(dc, 0, 0);
-
-  SegTree tree(raw);
-  auto query = [&](int u, int v) -> int {
-    int ans = numeric_limits<int>::min();
-    for (; head[u] != head[v]; v = par[head[v]]) {
+  // NOTE: calls f(l, r) on O(log n) inclusive ranges covering the
+  //       path u-v; skip_lca if values live on edges (at the child)
+  void path(int u, int v, auto f, bool skip_lca = false) {
+    for (; head[u] != head[v]; v = parent[head[v]]) {
       if (depth[head[u]] > depth[head[v]]) swap(u, v);
-      ans = tree.conquer(ans, tree.query(pos[head[v]], pos[v]));
+      f(pos[head[v]], pos[v]);
     }
     if (depth[u] > depth[v]) swap(u, v);
-    return tree.conquer(ans, tree.query(pos[u], pos[v]));
-  };
-}
+    if (pos[u] + skip_lca <= pos[v]) f(pos[u] + skip_lca, pos[v]);
+  }
+  int lca(int u, int v) {
+    for (; head[u] != head[v]; v = parent[head[v]]) {
+      if (depth[head[u]] > depth[head[v]]) swap(u, v);
+    }
+    return depth[u] < depth[v] ? u : v;
+  }
+};

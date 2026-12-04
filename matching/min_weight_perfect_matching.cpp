@@ -1,48 +1,39 @@
 #include "../templates/base_template.hpp"
 
+// NOTE: 0-indexed n x m cost matrix `a` with n <= m, O(n^2 m);
+// returns
+//       {min total cost, col[i] = column assigned to row i}
 template <typename T>
-class Hungarian {
+pair<T, V<int>> hungarian(const V<V<T>> &a) {
+  int n = S(a), m = S(a[0]);
   const T INF = numeric_limits<T>::max();
-
-public:
-  T tot = 0;
-  vector<int> p, way, ans;
-  vector<T> u, v;
-  Hungarian(const vector<vector<T>> &a) { // WARN: assumes `a` is one-indexed
-    int n = ssize(a) - 1, m = ssize(a[0]) - 1;
-    u.assign(n + 1, 0), v.assign(m + 1, 0);
-    p.assign(m + 1, 0), way.assign(m + 1, 0), ans.assign(n + 1, 0);
-    for (int i = 1; i <= n; i++) {
-      p[0]   = i;
-      int j0 = 0;
-      vector<bool> usd(m + 1);
-      vector<T> mnv(m + 1, INF);
-      do {
-        usd[j0] = true;
-        int i0 = p[j0], j1 = 0;
-        T dlt = INF;
-        for (int j = 1; j <= m; j++) {
-          if (!usd[j]) {
-            T cur = a[i0][j] - u[i0] - v[j];
-            if (cur < mnv[j]) mnv[j] = cur, way[j] = j0;
-            if (mnv[j] < dlt) dlt = mnv[j], j1 = j;
-          }
-        }
-        for (int j = 0; j <= m; j++) {
-          if (usd[j]) u[p[j]] += dlt, v[j] -= dlt;
-          else mnv[j] -= dlt;
-        }
-        j0 = j1;
-      } while (p[j0]);
-      do {
-        int j1 = way[j0];
-        p[j0]  = p[j1];
-        j0     = j1;
-      } while (j0);
-    }
-    for (int j = 1; j <= m; j++) {
-      ans[p[j]] = j;
-    }
-    tot = -v[0];
+  V<T> u(n + 1), v(m + 1); // NOTE: internally one-indexed
+  V<int> p(m + 1), way(m + 1), col(n);
+  F(i, 1, n + 1) {
+    p[0] = i;
+    int j0 = 0;
+    V<T> minv(m + 1, INF);
+    V<bool> used(m + 1);
+    do {
+      used[j0] = true;
+      int i0 = p[j0], j1 = 0;
+      T delta = INF;
+      F(j, 1, m + 1) if (!used[j]) {
+        T cur = a[i0 - 1][j - 1] - u[i0] - v[j];
+        if (cur < minv[j]) minv[j] = cur, way[j] = j0;
+        if (minv[j] < delta) delta = minv[j], j1 = j;
+      }
+      F(j, 0, m + 1) {
+        if (used[j]) u[p[j]] += delta, v[j] -= delta;
+        else minv[j] -= delta;
+      }
+      j0 = j1;
+    } while (p[j0]);
+    do {
+      int j1 = way[j0];
+      p[j0] = p[j1], j0 = j1;
+    } while (j0);
   }
-};
+  F(j, 1, m + 1) if (p[j]) col[p[j] - 1] = j - 1;
+  return { -v[0], col };
+}

@@ -1,75 +1,48 @@
 #include "../templates/base_template.hpp"
 
-class SuffixArray {
-  static constexpr int alphabet = 256;
-  static vector<int> sort_cyclic_shifts(const string &s) {
-    int n = ssize(s), classes = 1;
-    vector<int> p(n), c(n), pn(n), cn(n), cnt(max(alphabet, n), 0);
-    for (int i = 0; i < n; i++) cnt[s[i]]++;
-    for (int i = 1; i < alphabet; i++) cnt[i] += cnt[i - 1];
-    for (int i = 0; i < n; i++) p[--cnt[s[i]]] = i;
-    c[p[0]] = 0;
-    for (int i = 1; i < n; i++) {
-      if (s[p[i]] != s[p[i - 1]]) classes++;
-      c[p[i]] = classes - 1;
-    }
-    for (int h = 0; (1 << h) < n; h++) {
-      for (int i = 0; i < n; i++) {
-        pn[i] = p[i] - (1 << h);
-        if (pn[i] < 0) pn[i] += n;
+// NOTE: sa = start indices of the sorted suffixes, rank[sa[i]] = i,
+//       lcp[i] = LCP of the suffixes at sa[i] and sa[i + 1]
+struct SuffixArray {
+  string s;
+  V<int> sa, rank, lcp;
+  SuffixArray(const string &str) : s(str) {
+    string t = s + '\0'; // NOTE: sentinel, s must not contain '\0'
+    int n = S(t);
+    V<int> c(n), tmp(n), cnt(n);
+    sa.resize(n), R::iota(sa, 0);
+    R::sort(sa, {}, [&](int i) { return (unsigned char)t[i]; });
+    F(i, 1, n) c[sa[i]] = c[sa[i - 1]] + (t[sa[i]] != t[sa[i - 1]]);
+    for (int k = 1; k < n && c[sa[n - 1]] < n - 1; k *= 2) {
+      auto key = [&](int i) { return ii{ c[i], c[(i + k) % n] }; };
+      F(i, 0, n) tmp[i] = (sa[i] - k + n) % n; // NOTE: by 2nd half
+      R::fill(cnt, 0);
+      F(i, 0, n) cnt[c[i]]++;
+      F(i, 1, n) cnt[i] += cnt[i - 1];
+      H(i, n - 1, 0) sa[--cnt[c[tmp[i]]]] = tmp[i]; // NOTE: stable
+      tmp[sa[0]] = 0;
+      F(i, 1, n) {
+        int a = sa[i - 1], b = sa[i];
+        tmp[b] = tmp[a] + (key(a) != key(b));
       }
-      fill(begin(cnt), begin(cnt) + classes, 0);
-      for (int i = 0; i < n; i++) cnt[c[pn[i]]]++;
-      for (int i = 1; i < classes; i++) cnt[i] += cnt[i - 1];
-      for (int i = n - 1; i >= 0; i--) p[--cnt[c[pn[i]]]] = pn[i];
-      cn[p[0]] = 0;
-      classes  = 1;
-      for (int i = 1; i < n; i++) {
-        pair<int, int> cur = { c[p[i]], c[(p[i] + (1 << h)) % n] };
-        pair<int, int> prv = { c[p[i - 1]], c[(p[i - 1] + (1 << h)) % n] };
-        if (cur != prv) classes++;
-        cn[p[i]] = classes - 1;
-      }
-      c.swap(cn);
+      swap(c, tmp);
     }
-    return p;
+    sa.erase(B(sa)), n--; // NOTE: drop the sentinel suffix
+    rank.resize(n), lcp.resize(max(n - 1, 0));
+    F(i, 0, n) rank[sa[i]] = i;
+    for (int i = 0, h = 0; i < n; i++) { // NOTE: Kasai, O(n)
+      if (rank[i] == n - 1) h = 0;
+      else {
+        int j = sa[rank[i] + 1];
+        while (i + h < n && j + h < n && s[i + h] == s[j + h]) h++;
+        lcp[rank[i]] = h, h -= h > 0;
+      }
+    }
   }
-
-public:
-  static vector<int> build(const string &_) {
-    string s      = _ + '$';
-    vector<int> a = sort_cyclic_shifts(s);
-    a.erase(begin(a));
-    return a;
+  int count(const string &t) { // NOTE: #occurrences of t in s
+    auto lo = R::partition_point(
+        sa, [&](int i) { return s.compare(i, S(t), t) < 0; });
+    auto hi = R::partition_point(
+        sa, [&](int i) { return s.compare(i, S(t), t) <= 0; });
+    return hi - lo;
   }
-};
-
-int n;
-string s;
-auto sar = SuffixArray::build(s);
-
-auto compare = [](const string &t, int suf_idx) -> int {
-  for (int i = 0; i < min((int)ssize(t), n - suf_idx); i++) {
-    if (t[i] < s[suf_idx + i]) return -1;
-    if (t[i] > s[suf_idx + i]) return 1;
-    if (i == ssize(t) - 1) return 0;
-  }
-  return 1;
-};
-
-auto count_substr = [](const string &t) -> int {
-  // WARN: `sar` := suffix array (declared in the outer scope)
-  int lo = 0, hi = n - 1, mi, an = -1, na = -1;
-  while (lo <= hi) {
-    mi = midpoint(lo, hi);
-    if (compare(t, sar[mi]) > 0) an = mi, lo = mi + 1;
-    else hi = mi - 1;
-  }
-  lo = 0, hi = n - 1;
-  while (lo <= hi) {
-    mi = midpoint(lo, hi);
-    if (compare(t, sar[mi]) >= 0) na = mi, lo = mi + 1;
-    else hi = mi - 1;
-  }
-  return na - an;
 };

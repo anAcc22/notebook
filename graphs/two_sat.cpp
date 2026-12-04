@@ -1,54 +1,44 @@
 #include "../templates/base_template.hpp"
 
-// WARN: assumes zero-indxed nodes
-class two_sat {
-  int n;
-  vector<vector<int>> ori, rev;
+// NOTE: Kosaraju, comp[u] is numbered in topological order
+V<int> scc(const V<V<int>> &adj) {
+  int n = S(adj), c = 0;
+  V<V<int>> radj(n);
+  V<int> order, comp(n, -1), seen(n);
+  F(u, 0, n) for (int v : adj[u]) radj[v].P(u);
+  auto dfs1 = [&](this auto &&dfs1, int u) -> void {
+    seen[u] = true;
+    for (int v : adj[u])
+      if (!seen[v]) dfs1(v);
+    order.P(u);
+  };
+  auto dfs2 = [&](this auto &&dfs2, int u) -> void {
+    comp[u] = c;
+    for (int v : radj[u])
+      if (comp[v] < 0) dfs2(v);
+  };
+  F(u, 0, n) if (!seen[u]) dfs1(u);
+  for (int u : order | Vs::reverse)
+    if (comp[u] < 0) dfs2(u), c++;
+  return comp;
+}
 
-public:
-  two_sat(int n)
-      : n(n) {
-    ori.assign(2 * n, {});
-    rev.assign(2 * n, {});
+// NOTE: node 2x + b of the implication graph means (x == b)
+struct TwoSat {
+  int n;
+  V<V<int>> adj;
+  TwoSat(int n) : n(n), adj(2 * n) {}
+  void add_clause(int u, bool u_val, int v, bool v_val) {
+    int a = 2 * u + u_val, b = 2 * v + v_val; // NOTE: (a) OR (b)
+    adj[a ^ 1].P(b), adj[b ^ 1].P(a);
   }
-  void add_clause(int u, bool u_pos, int v, bool v_pos) {
-    ori[2 * u + u_pos].push_back(2 * v + (!v_pos));
-    ori[2 * v + v_pos].push_back(2 * u + (!u_pos));
-    rev[2 * v + (!v_pos)].push_back(2 * u + u_pos);
-    rev[2 * u + (!u_pos)].push_back(2 * v + v_pos);
-  }
-  bool is_satisfiable() {
-    int color = 1;
-    stack<int> stk;
-    vector<int> seen(2 * n), colors(2 * n);
-    auto build_stk = [&](auto build_stk, int u) -> void {
-      seen[u] = true;
-      for (auto &v : ori[u])
-        if (!seen[v]) {
-          build_stk(build_stk, v);
-        }
-      stk.push(u);
-    };
-    for (int u = 0; u < 2 * n; u++)
-      if (!seen[u]) build_stk(build_stk, u);
-    auto build_scc = [&](auto build_scc, int u) -> void {
-      colors[u] = color, seen[u] = true;
-      for (auto &v : rev[u])
-        if (!colors[v]) {
-          build_scc(build_scc, v);
-        }
-    };
-    while (!stk.empty()) {
-      int u = stk.top();
-      stk.pop();
-      if (!colors[u]) {
-        build_scc(build_scc, u);
-        color++;
-      }
+  optional<V<int>> solve() {
+    auto comp = scc(adj);
+    V<int> val(n);
+    F(x, 0, n) {
+      if (comp[2 * x] == comp[2 * x + 1]) return nullopt;
+      val[x] = comp[2 * x + 1] > comp[2 * x];
     }
-    for (int i = 0; i < n; i++) {
-      if (colors[2 * i] == colors[2 * i + 1]) return false;
-    }
-    return true;
+    return val;
   }
 };

@@ -1,34 +1,34 @@
 #include "../templates/base_template.hpp"
 
-int odds = 0, n, m, o1, o2;
-V adj(n + 1, set<int>());
-V p;
-
-int main() {
-  // NOTE: do some pre-processing
-  // ...
-
-  if (odds == 1 || odds >= 3) {
-    cout << "IMPOSSIBLE" << '\n';
-    return 0;
+// NOTE: vertices of an Euler path from `src` using every edge once,
+//       or {} if there is none (Hierholzer, O(n + m))
+V<int> euler_path(int n, const V<ii> &edges, int src,
+                  bool directed) {
+  V<V<ii>> adj(n); // NOTE: {neighbour, edge id}
+  V<int> deg(n);   // NOTE: undirected: degree, directed: out - in
+  for (auto [i, e] : edges | Vs::enumerate) {
+    auto [u, v] = e;
+    adj[u].P({ v, i }), deg[u]++;
+    if (directed) deg[v]--;
+    else adj[v].P({ u, i }), deg[v]++;
   }
-
-  auto solve = [&](auto self, int u) -> void {
-    auto &vs = adj[u];
-    while (!empty(vs)) {
-      int v = *begin(vs);
-      vs.erase(v);
-      adj[v].erase(u);
-      self(self, v);
-    }
-    p.push_back(u);
-  };
-  // WARN: assume one-indexed nodes
-  solve(solve, odds == 2 ? o1 : 1);
-
-  if (S(p) != m + 1) {
-    cout << "IMPOSSIBLE" << '\n';
-    return 0;
+  int odd = 0;
+  F(u, 0, n) {
+    if (!directed) odd += u != src && deg[u] % 2;
+    else if (abs(deg[u]) > 1 || (deg[u] == 1 && u != src))
+      return {};
   }
-  for (int i = 0; i < m + 1; i++) cout << p[i] << " \n"[i == m];
+  if (odd > 1) return {};
+  V<int> used(S(edges)), path, stk{ src };
+  while (S(stk)) {
+    int u = stk.back();
+    while (S(adj[u]) && used[adj[u].back()[1]]) adj[u].pop_back();
+    if (S(adj[u])) {
+      auto [v, id] = adj[u].back();
+      used[id] = true, stk.P(v);
+    } else path.P(u), stk.pop_back();
+  }
+  if (S(path) != S(edges) + 1) return {}; // NOTE: not connected
+  R::reverse(path);
+  return path;
 }

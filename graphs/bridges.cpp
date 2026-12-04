@@ -1,31 +1,23 @@
 #include "../templates/base_template.hpp"
 
-int n;
-
-int main() {
-  cin >> n;
-
-  V adj(n, V());
-  vector<ii> bridges;
-  vector<int> depth(n), memo(n);
-
-  // NOTE: assumes zero-indexed nodes
-  auto solve = [&](auto self, int u, int pu) -> void {
-    for (auto &v : adj[u])
-      if (v != pu) {
-        if (!depth[v]) {
-          depth[v] = depth[u] + 1;
-          self(self, v, u);
-          memo[u] += memo[v];
-        } else if (depth[v] < depth[u]) {
-          memo[u]++;
-        } else {
-          memo[u]--;
-        }
-      }
-    if (depth[u] != 1 && !memo[u]) bridges.push_back({ pu, u });
+// NOTE: returns the ids of all bridges, handles multi-edges/forests
+V<int> bridges(int n, const V<ii> &edges) {
+  V<V<ii>> adj(n); // NOTE: {neighbour, edge id}
+  for (auto [i, e] : edges | Vs::enumerate) {
+    adj[e[0]].P({ e[1], i }), adj[e[1]].P({ e[0], i });
+  }
+  V<int> tin(n, -1), low(n), res;
+  int timer = 0;
+  auto dfs = [&](this auto &&dfs, int u, int parent_edge) -> void {
+    tin[u] = low[u] = timer++;
+    for (auto [v, id] : adj[u]) {
+      if (id == parent_edge) continue;
+      if (tin[v] < 0) {
+        dfs(v, id), ckmn(low[u], low[v]);
+        if (low[v] > tin[u]) res.P(id);
+      } else ckmn(low[u], tin[v]);
+    }
   };
-
-  depth[0] = 1;
-  solve(solve, 0, -1);
+  F(u, 0, n) if (tin[u] < 0) dfs(u, -1);
+  return res;
 }

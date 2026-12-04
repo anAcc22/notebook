@@ -41,7 +41,7 @@
 
 Most snippets assume the following macros.
 
-#sourcefile(INTRODUCTION_COLOR, "templates/base_template.cpp", showrange: (1, 38))
+#sourcefile(INTRODUCTION_COLOR, "templates/base_template.cpp", showrange: (1, 43))
 
 == Template (Proton)
 
@@ -62,7 +62,8 @@ where `compile_and_run_cpp` is defined as:
 
 ```bash
 compile_and_run_cpp() {
-    g++ -fsanitize=undefined -std=c++23 -Werror=uninitialized -Winvalid-pch -Wall -Wextra -o out "$1" && ./out
+    g++ -fsanitize=undefined -std=c++23 -Werror=uninitialized \
+        -Winvalid-pch -Wall -Wextra -o out "$1" && ./out
 }
 ```
 
@@ -78,44 +79,49 @@ Regarding interactive problems, remember to flush the stream using `endl`!
 
 == Order Statistic Tree
 
-#sourcefile(INTRODUCTION_COLOR, "others/ost.cpp")
+For a multiset, store `ii{ value, unique_id }` instead of using `less_equal`
+(which breaks `find`, `erase` and `lower_bound`).
+
+#sourcefile(INTRODUCTION_COLOR, "others/ost.cpp", showrange: (3, INFI))
 
 == Custom Hash
 
 While this slows down `unordered_map` a little, it helps prevent hacks.
 
-#sourcefile(INTRODUCTION_COLOR, "others/custom_hash.cpp", showrange: (5, 17))
+#sourcefile(INTRODUCTION_COLOR, "others/custom_hash.cpp", showrange: (3, INFI))
 
 == Random Number Generation
 
-To generate a random integer, first set up `gen`.
-
-```cpp
-mt19937_64 gen(chrono::steady_clock::now().time_since_epoch().count());
-```
-
-After which, you can use `uniform_int_distribution` to produce a random
-integer in a closed interval.
+`gen` is already declared in the template. To produce a random integer in the
+closed interval $[l, r]$, use `uniform_int_distribution<ll>(l, r)(gen)`. To shuffle,
+use `R::shuffle(a, gen)`.
 
 = Disjoint Set Union
 
-Nodes with negative values are roots. `cmpCnt` and `cmpMax` find the number
-of components and the size of the largest component respectively. Omit if not necessary.
+`parent[x]` is negative iff `x` is a root, in which case `-parent[x]` is the size
+of its set. `comps` and `largest` track the number of components and the size of
+the largest one; omit them if not needed. Works for both zero- and one-indexed
+nodes (with one-indexing, the unused node `0` counts towards `comps`).
 
 #sourcefile(DSU_COLOR, "dsu/dsu.cpp", showrange: (3, INFI))
 
 == Persistent Variant
 
-Check if two nodes are connected at some point in time.
+Check if two nodes are connected at some point in time, e.g., binary search for the
+first time they become connected. `unite` must be called with non-decreasing times;
+there is no path compression, so `find` runs in $O(log n)$.
 
 #sourcefile(DSU_COLOR, "dsu/persistent_dsu.cpp", showrange: (3, INFI))
 
 == Kruskal Reconstruction Tree
 
-This data structure stores the implicit tree formed across `unite` operations.
-`kweight` stores the weight of the edge that was used in `unite`. `ops` is the total
-number of operations. Even if `x` and `y` are connected, we would just add a single edge
-in the KRT. The eventual root will be `kidx`, which you may use to run the DFS in `solve`.
+This data structure stores the tree formed across `unite` operations. The leaves
+are the original nodes; each successful `unite` creates a new node (indices
+$n, n+1, dots$) with the two old roots as its `child`ren, and `weight` stores the
+weight of that edge. Adding edges in increasing order of weight (Kruskal), the
+minimum possible maximum edge on a path between `u` and `v` is `weight[lca(u, v)]`,
+and the nodes reachable from `u` using edges $<= w$ form the subtree of the highest
+ancestor of `u` with `weight` $<= w$. The final root is `find(0)` (if connected).
 
 #sourcefile(DSU_COLOR, "dsu/krt.cpp", showrange: (3, INFI))
 
@@ -123,16 +129,17 @@ in the KRT. The eventual root will be `kidx`, which you may use to run the DFS i
 
 == Custom `struct`/`class`
 
-Suppose we have some custom `struct` representing fractions, to create a `set`,
-we need to perform operator overloading of `<`.
+Suppose we have some custom `struct` representing fractions. Defaulting `==` and
+defining `<=>` gives all six comparisons, which is enough for `sort`, `set`, `map`,
+etc. Comparisons are done in `__int128` to avoid overflow.
 
-#sourcefile(SORTING_COLOR, "sorting/fraction_example.cpp", showrange: (1, INFI))
+#sourcefile(SORTING_COLOR, "sorting/fraction_example.cpp", showrange: (3, INFI))
 
 == Inversions Count
 
 An array's _inversions count_ refers to the number of adjacent swaps required
-to sort an array. It can be computed via a modified merge sort, which has
-the side effect of sorting the array.
+to sort an array. It can be computed via a modified merge sort in $O(n log n)$,
+which has the side effect of sorting the array.
 
 #sourcefile(SORTING_COLOR, "sorting/inversions.cpp", showrange: (3, INFI))
 
@@ -142,21 +149,19 @@ the side effect of sorting the array.
 
 A maximum matching contains as many edges of a graph $G$ as
 possible such that each vertex is part of at most one edge of
-the subset. Assume that `0 <= u < lsize` and `0 <= v < rsize` in the
-following implementation.
+the subset. The following is the Hopcroft-Karp algorithm, which runs in
+$O(E sqrt(V))$. Assume that `0 <= u < lsize` and `0 <= v < rsize`.
 
 #sourcefile(MATCHING_COLOR, "matching/hopcroft_karp.cpp", showrange: (3, INFI))
 
 === Minimum Vertex Cover
 
-Assuming you have obtained the matching above, you can retrieve the _minimum vertex
-cover_ (the smallest set of vertices that includes at least one endpoint of every edge of the graph)
-by constructing a new _directed_ graph. Edges that belong to the matching will go from right to left,
-whereas all other edges will go from left to right. Perform a depth first search starting at
-all left vertices that are not incident to any edges in the matching.
-
-The minimum vertex cover includes all visited right vertices of the matching, as well as all
-unvisited left vertices of the matching.
+Given a _maximum_ matching, you can retrieve the _minimum vertex cover_ (the smallest
+set of vertices that includes at least one endpoint of every edge) by König's
+theorem. Direct matched edges from right to left and all other edges from left to
+right, then search from every unmatched left vertex. The cover consists of the
+unvisited left vertices and the visited right vertices. Its complement is a
+_maximum independent set_.
 
 Note that some problems also have situations where there are isolated nodes (degree zero) that have
 to be taken.
@@ -166,195 +171,232 @@ to be taken.
 == Perfect Matching
 
 A perfect matching is one where every vertex is included in exactly one edge of the
-matching. The following implementation finds the minimum weight perfect matching. To
-obtain the maximum weight variant, simply invert all the costs.
+matching. The following implementation (Hungarian algorithm) assigns each of the `n`
+rows a distinct column out of `m >= n`, minimizing the total cost. To obtain the
+maximum weight variant, negate all the costs (and the answer).
 
 #sourcefile(MATCHING_COLOR, "matching/min_weight_perfect_matching.cpp", showrange: (3, INFI))
 
 = Square Root Decomposition
 
-Assuming `block` represents the size of a chunk, `a` represents the original, full-sized array,
-and `b` represents the values of each block, the example snippet demonstrates a sum query. A
-good value for `block` is around $250$.
+Split the array `a` into chunks of size `block` and keep an aggregate (`sum`) per
+chunk. A query walks the partial chunks element by element and the full chunks
+via `sum`. A good value for `block` is around $sqrt(n)$.
 
-#sourcefile(SQRT_COLOR, "sqrt_decomposition/sqrt_query.cpp", showrange: (5, INFI))
+#sourcefile(SQRT_COLOR, "sqrt_decomposition/sqrt_query.cpp", showrange: (3, INFI))
 
 == Mo's Algorithm
 
-#sourcefile(SQRT_COLOR, "sqrt_decomposition/mo.cpp", showrange: (5, INFI))
+Answer offline range queries by sorting them by `(l / block, r)` (with `r` reversed on
+odd blocks), then moving a window `[cl, cr]` between consecutive queries. Total
+cost is $O((n + q) sqrt(n))$ calls to `add`/`del`; pick `block` $approx n / sqrt(q)$.
+
+#sourcefile(SQRT_COLOR, "sqrt_decomposition/mo.cpp", showrange: (3, INFI))
 
 = Treap
 
 == Implicit Variant
 
-Insertion and deletion are done based on the zero-indexed position of an element
-within the tree. Nodes in the snippet store `string` values, remember to modify
-depending on the problem.
+Elements are ordered by their (zero-indexed) position rather than by key, so
+`split(t, k)` puts the first `k` elements on the left. Always reassign the root:
+`root = insert(root, pos, x)`. The snippet supports lazy range addition, range
+reversal and range sum. To add your own:
 
-#sourcefile(TREAP_COLOR, "treap/implicit.cpp", showrange: (5, 118))
+- store the aggregate in `Node` and recompute it in `pull`,
+- store the lazy tag in `Node`, apply it to a whole subtree in `apply`, and pass it
+  down in `push` (`push` is called before touching the children, `pull` after).
+
+Range operations go through `on_range`, e.g.,
+`root = on_range(root, l, r, [&](Node *t) { apply(t, x, false); })`.
+For a key-ordered treap (a `set`), split by comparing `t->val` with the key
+instead of `size(t->l)` with `k`.
+
+#sourcefile(TREAP_COLOR, "treap/implicit.cpp", showrange: (3, INFI))
 
 == Cartesian Tree
 
 We may also construct it from an array, assuming no further updates to the array
-are required. The smallest value belongs to the `root`, which stores the corresponding
-index. Assuming all values are distinct, the resulting tree is unique.
+are required. The minimum is the `root`, each subtree corresponds to a contiguous
+subarray, and the `parent` of an element is the larger of its nearest smaller
+neighbours on both sides. For equal values, the leftmost one is the ancestor.
 
 #sourcefile(TREAP_COLOR, "treap/cartesian_tree.cpp", showrange: (3, INFI))
 
-== Lazy Propagation
-
-The following snippet illustrates a non-implicit treap with
-range addition.
-
-#sourcefile(TREAP_COLOR, "treap/range_addition.cpp", showrange: (3, INFI))
-
 = Graphs
+
+All snippets are zero-indexed. Functions taking `edges` (a list of `{u, v}`) refer
+to an edge by its index in that list, which handles multi-edges correctly.
 
 == Cycle Retrieval
 
-In problems where `a[i]` represents the next "jump" from position `i`,
-the following snippet finds all cycles, which may be used for further
-processing.
+In problems where `nxt[i]` represents the next "jump" from position `i` (a
+_functional graph_), the following snippet finds all cycles in $O(n)$, listed in
+jump order.
 
-#sourcefile(GRAPH_COLOR, "graphs/cycle.cpp", showrange: (5, 28))
+#sourcefile(GRAPH_COLOR, "graphs/cycle.cpp", showrange: (3, INFI))
 
 == Diameter
 
-The furthest distance a node `u` is from some other node in a tree is equivalent to
-`max(dist(dia_u, u), dist(dia_v, v))`, where `dia_u` and `dia_v` represent the endpoints
-of some diameter.
+Run a BFS from any node, then from the furthest node `u` found, then from the
+furthest node `v` found again: `u`-`v` is a diameter. The furthest distance from a
+node `x` to some other node is `max(dist(u, x), dist(v, x))`. For weighted trees,
+replace the BFS with a DFS accumulating weights.
 
 #sourcefile(GRAPH_COLOR, "graphs/diameter.cpp", showrange: (3, INFI))
 
 == Bridges
 
-A _bridge_ is an edge of a graph whose deletion increases the graph's
-number of connected components. `memo[u]` represents the number of
-_back-edges_ passing over the edge between `u` and its parent.
+A _bridge_ is an edge of a graph whose deletion increases the graph's number of
+connected components. `low[u]` is the earliest `tin` reachable from the subtree of
+`u` using at most one back-edge. The tree edge to `v` is a bridge iff
+`low[v] > tin[u]`. Skipping the parent _edge_ (not the parent vertex) keeps
+parallel edges correct. The _2-edge-connected components_ are the components left
+after deleting all bridges.
 
 #sourcefile(GRAPH_COLOR, "graphs/bridges.cpp", showrange: (3, INFI))
 
 == Cut Vertices
 
-When a _cut vertex_ is removed, the graph is disconnected.
+When a _cut vertex_ is removed, the number of connected components increases.
+A non-root `u` is a cut vertex iff some child `v` has `low[v] >= tin[u]`; a root is
+one iff it has at least two DFS children.
 
 #sourcefile(GRAPH_COLOR, "graphs/cut_vertices.cpp", showrange: (3, INFI))
 
 == Edge Cactus
 
-Every edge belongs to at most one cycle. You may find all cycles by merging the
-edges with `DSU`.
+Every edge belongs to at most one cycle. In a DFS tree, every cycle is exactly one
+back-edge plus the tree path it jumps over, so each back-edge yields one cycle.
 
-#sourcefile(GRAPH_COLOR, "graphs/edge_cactus.cpp", showrange: (23, INFI))
+#sourcefile(GRAPH_COLOR, "graphs/edge_cactus.cpp", showrange: (3, INFI))
 
 == Eulerian Paths/Circuits
 
-=== Undirected
-Assuming we have an undirected _connected_ graph, if all vertices have an
-_even_ degree, an Eulerian circuit exists; otherwise, if we have two
-vertices of odd degree, an Eulerian path exists (`o1` and `o2` represent
-the two odd vertices).
+An _undirected_ graph has an Eulerian circuit iff every vertex has _even_ degree
+and all edges are in one component; it has an Eulerian path iff additionally
+exactly zero or two vertices have odd degree, and the path starts at one of them.
 
-Be careful about self-loops, they don't count towards the degree!
-In general this algorithm is pretty expensive, so perform it _just once_ if possible.
+A _directed_ graph has an Eulerian circuit iff in-degree equals out-degree for
+every vertex (plus connectivity); it has an Eulerian path iff the start vertex has
+`out - in = 1`, the end vertex has `in - out = 1`, and all others are balanced.
+
+The snippet checks the degree conditions for the given `src` and connectivity
+(via the length of the result), so pick `src` as an odd/start vertex when one
+exists. For a circuit, check that the path ends at `src`. Self-loops are fine.
 
 #sourcefile(GRAPH_COLOR, "graphs/eulerian_path.cpp", showrange: (3, INFI))
 
-=== Directed
-A directed graph has an Eulerian circuit if and only if it is _connected_
-and each vertex has the same in-degree as out-degree. A directed graph
-has an Eulerian path if and only if it is connected and each vertex
-except two has an in-degree as out-degree.
-
-One of the two should have an out-degree one greater than in-degree
-(_start vertex_), while the other has an in-degree one greater than
-out-degree (_end vertex_). The core algorithm is the same as that
-for the undirected graph.
-
 == Binary Lifting
 
-Before we can perform binary lifting, we have to first construct a table
-`tab`, where `tab[i][h]` represents the $2ʰ$-th ancestor of `i`.
+`up[k][u]` is the $2^k$-th ancestor of `u`. Answers $k$-th ancestor, LCA and
+distance queries in $O(log n)$. To aggregate along paths (e.g., path max), keep
+another table `mx[k][u]` built alongside `up` and combine it while jumping.
 
 #sourcefile(GRAPH_COLOR, "graphs/binary_lifting.cpp", showrange: (3, INFI))
 
 == Heavy Light Decomposition
 
-If you want to update the value of node `u`, you need to update `pos[u]`.
-`query` needs to be tweaked depending on the problem.
+Each path is split into $O(log n)$ contiguous ranges of positions, so path queries
+become $O(log n)$ segment tree queries (total $O(log^2 n)$). Usage example, with
+`seg` indexed by `pos`:
+`h.path(u, v, [&](int l, int r) { ans = max(ans, seg.query(l, r)); });`.
 
-#sourcefile(GRAPH_COLOR, "graphs/hld.cpp", showrange: (39, INFI))
+#sourcefile(GRAPH_COLOR, "graphs/hld.cpp", showrange: (3, INFI))
 
 == Tree Hashing
 
-You can hash a _rooted_ tree like so. If it isn't rooted, you may find a
-centroid first before using it as a root to perform the hash. Some trees
-may have _two_ centroids, in which case you have to retrieve two hashes. Among
-the two, put the smaller one before the larger one in a pair of integers
-(e.g., in `V<int>`).
+Two rooted trees are isomorphic iff they get the same id. Each node's id is
+given by the sorted list of its children's ids, so there are no collisions;
+the total cost is $O(n log n)$. For unrooted trees, root at the centroid(s)
+instead: there are at most two of them, so compare the sorted lists of ids.
 
-#sourcefile(GRAPH_COLOR, "graphs/tree_hashing.cpp", showrange: (87, INFI))
+#sourcefile(GRAPH_COLOR, "graphs/tree_hashing.cpp", showrange: (3, INFI))
 
 == Centroid Decomposition
 
-`ancestors[u]` returns the list of ancestors of `u` (along with the distance)
-as we go up the centroid decomposition tree.
+Every path in the tree passes through the highest centroid on it, and each node
+has $O(log n)$ centroid ancestors. A typical pattern for "nearest marked node"
+style queries: on update, loop over `anc[u]` and update `best[c]` with `d`; on
+query, take the minimum of `best[c] + d` over `anc[u]`.
 
-#sourcefile(GRAPH_COLOR, "graphs/centroid_decomposition.cpp", showrange: (5, INFI))
+#sourcefile(GRAPH_COLOR, "graphs/centroid_decomposition.cpp", showrange: (3, INFI))
 
 == 2-SAT
+
+`add_clause(u, a, v, b)` adds the clause $(x_u = a) or (x_v = b)$. Other
+constraints in terms of clauses:
+- $x_u = a$: `add_clause(u, a, u, a)`.
+- $x_u => x_v$: `add_clause(u, 0, v, 1)`.
+- $x_u xor x_v$: `add_clause(u, 0, v, 0), add_clause(u, 1, v, 1)`.
+
+`solve` returns an assignment, or `nullopt` if none exists. `scc` is usable on its
+own: components are numbered in topological order of the condensation (so an edge
+`u -> v` has `comp[u] <= comp[v]`).
 
 #sourcefile(GRAPH_COLOR, "graphs/two_sat.cpp", showrange: (3, INFI))
 
 == Small-To-Large Merging
 
-Instead, of each node having its own set of objects, try to reuse the children
-sets as much as possible. This reduces the number of swaps/inserts and improves
-the constant factor. The following snippet solves CSES's Distinct Colors, which asks
-you to find the number of distinct colors in each subtree.
+Instead of building each node's set from scratch, reuse the largest child's set
+and insert the smaller ones into it. Each element moves $O(log n)$ times, for a
+total of $O(n log^2 n)$. Swapping two `set`s is $O(1)$. The following snippet
+solves CSES's Distinct Colors (the number of distinct colors in each subtree).
 
-#sourcefile(GRAPH_COLOR, "graphs/small_to_large.cpp", showrange: (5, INFI))
+#sourcefile(GRAPH_COLOR, "graphs/small_to_large.cpp", showrange: (3, INFI))
 
 = Flows
 
 == Edmonds-Karp
 
-Suppose we have already set up `adj` and `cap`, where `cap` represents
-the capacity of each edge; we may use this algorithm to determine
-the maximum flow in a flow network. When adding an edge, we need to include both
-$(u, v)$ and $(v, u)$ in `adj`, however, we'll only set the capacity of $(u, v)$
-to whatever it is.
+A short $O(V^3 E)$ max flow on an adjacency matrix, fine for small dense graphs
+(parallel edges just add up). After `max_flow`, `cap` holds residual capacities,
+so the flow on an edge is its original capacity minus `cap[u][v]`.
 
-To determine the *minimum cut*, find all vertices that can be reached from
-the source, using only edges with positive residual capacity.
+The *minimum cut* consists of the vertices reachable from the source using only
+edges with positive residual capacity (`parent[u] >= 0`).
 
-#sourcefile(FLOW_COLOR, "flows/edmonds_karp.cpp", showrange: (5, INFI))
+#sourcefile(FLOW_COLOR, "flows/edmonds_karp.cpp", showrange: (3, INFI))
 
 == Dinic's Algorithm
 
-Remember to reset all the edges if you need to compute the flow to some new
-destination. It's also possible to get the incremental flow by adding edges and
-calling `flow` repeatedly.
+The default choice. `add_edge` returns an id for `flow_on`. Calling `max_flow`
+again after adding more edges returns the _additional_ flow. To compute a flow from
+scratch (e.g., to a new sink), build a fresh `Dinic`.
 
 #sourcefile(FLOW_COLOR, "flows/dinic.cpp", showrange: (3, INFI))
 
 = Sparse Table
 
+$O(n log n)$ build, $O(1)$ queries for _idempotent_ operations (where
+`op(x, x) == x`), since the two blocks of a query may overlap. For sums, use a
+Fenwick tree or prefix sums instead.
+
 #sourcefile(SPARSE_TABLE_COLOR, "sparse_table/rmq.cpp", showrange: (3, INFI))
 
 = Fenwick Tree
 
+All variants below are zero-indexed with inclusive ranges, and the `prefix`
+functions are half-open. Any invertible operation works (e.g., XOR); for `min`/`max`
+use a segment tree.
+
 == One-Dimensional Queries
+
+For range addition with point queries, store the difference array:
+`add(l, x), add(r + 1, -x)`, then `a[i] = prefix(i + 1)` (construct with `n + 1`).
+`lower_bound` finds the $k$-th smallest element when `a[v]` counts occurrences of `v`.
 
 #sourcefile(FENWICK_COLOR, "fenwick/1d.cpp", showrange: (3, INFI))
 
 == Two-Dimensional Queries
 
+The same difference trick gives rectangle addition with point queries: add `x`
+at `(x1, y1)` and `(x2 + 1, y2 + 1)`, `-x` at `(x1, y2 + 1)` and `(x2 + 1, y1)`.
+
 #sourcefile(FENWICK_COLOR, "fenwick/2d.cpp", showrange: (3, INFI))
 
 == Range Addition/Queries
 
-This is a tiny bit faster compared to using segment trees.
+This is a tiny bit faster compared to using lazy segment trees.
 
 #sourcefile(FENWICK_COLOR, "fenwick/range_addition.cpp", showrange: (3, INFI))
 
@@ -362,7 +404,8 @@ This is a tiny bit faster compared to using segment trees.
 
 == RMQ (Iterative)
 
-It can help to avoid TLE in certain situations.
+Short and fast; it can help to avoid TLE. `ID` must satisfy `op(ID, x) == x`
+(e.g., `0` for sums, `numeric_limits<T>::min()` for `max`).
 
 #sourcefile(SEGMENT_TREE_COLOR, "segment_tree/rmq_iterative.cpp", showrange: (3, INFI))
 
@@ -402,14 +445,16 @@ Add `[base, base+1, base+2, ...]` to the range `[l, r]`.
 
 == Persistent Segment Tree
 
-Stores earlier versions of the tree. To create a new version, use `cpy_root`.
+Stores every version of the tree; each update creates $O(log n)$ new nodes. To
+branch off version `k`, use `roots.P(update(roots[k], pos, val))`. A copy of version
+`k` is just `roots.P(roots[k])`.
 
 #sourcefile(SEGMENT_TREE_COLOR, "segment_tree/persistent_tree.cpp", showrange: (3, INFI))
 
 == Merge Sort Tree
 
-Stores the result of merge sort operations; may be used to answer queries such as finding
-the number of items $<= x$ within a range.
+Each node stores the sorted values of its range, so it can count the items
+$<= x$ within a range. For strictly less, use `lower_bound` in `cnt`.
 
 #sourcefile(SEGMENT_TREE_COLOR, "segment_tree/merge_sort_tree.cpp", showrange: (3, INFI))
 
@@ -424,6 +469,9 @@ Stores a collection of lines. Given an x coordinate, returns the minimum y coord
 Time complexities are $O(n log n)$ unless stated otherwise
 
 == Number Theoretic Transform
+
+`conv(a, b)` returns the product of two polynomials modulo $998244353$. For
+arbitrary integer results, use a few NTT primes and combine via CRT.
 
 #sourcefile(CONVOLUTION_COLOR, "convolution/ntt.cpp", showrange: (3, INFI))
 
@@ -461,24 +509,35 @@ Computes $C_k = sum_(i or j = k, i and j = 0) A_i B_j$ in $O(n log^2 (n))$
 
 == Extended Euclidean Algorithm
 
-Finds $x$ and $y$ such that $x a + y b = gcd(a, b)$.
+Finds $x$ and $y$ such that $x a + y b = gcd(a, b)$. If $gcd(a, m) = 1$, the
+modular inverse of $a$ is $x mod m$ (normalize with `(x % m + m) % m`). All
+solutions are $(x + k b / g, y - k a / g)$.
 
 #sourcefile(MATH_COLOR, "math/extended_euclid.cpp", showrange: (3, INFI))
 
 == `Mint`
 
+Constructing from any `ll` (including negatives) normalizes it. Requires
+`MOD` $< 2^(31)$ for `*` to not overflow (use `__int128` otherwise), and a prime
+`MOD` for `/` and `inv`.
+
 #sourcefile(MATH_COLOR, "math/mint.cpp", showrange: (3, INFI))
 
 == Sieve of Eratosthenes
+
+A linear sieve: every composite is crossed out once, by its smallest prime factor.
+It also factorizes any `x <= n` in $O(log x)$. Memory is `4n` bytes for `spf`,
+so it is fine up to $n approx 10^7$.
 
 #sourcefile(MATH_COLOR, "math/sieve.cpp", showrange: (3, INFI))
 
 === Euler's Totient Function
 
-$phi(n)$ computes the positive integers up to $n$ that are coprime to $n$. We can
-compute it from the prime factors of $n$.
+$phi(n)$ counts the positive integers up to $n$ that are coprime to $n$:
+$phi(n) = n product_(p | n) (1 - 1 / p)$. Euler's theorem: $a^(phi(m)) equiv 1$
+$(mod m)$ when $gcd(a, m) = 1$.
 
-#sourcefile(MATH_COLOR, "math/euler_totient.cpp", showrange: (5, INFI))
+#sourcefile(MATH_COLOR, "math/euler_totient.cpp", showrange: (3, INFI))
 
 We can also compute it using a modified `sieve`.
 
@@ -486,7 +545,8 @@ We can also compute it using a modified `sieve`.
 
 == Fast Factorization
 
-Runs in about $cal(O)(n^(1 / 4))$ time, to be used sparingly.
+Pollard's rho with Miller-Rabin; runs in about $cal(O)(n^(1 / 4))$ time, to be
+used sparingly. `is_prime` is also usable on its own.
 
 #sourcefile(MATH_COLOR, "math/fast_factor.cpp", showrange: (3, INFI))
 
@@ -498,7 +558,10 @@ $p$ and $q$. It is computed as $p q - p - q$.
 
 == Matrix
 
-May be helpful for matrix multiplication problems.
+Linear recurrences of order $k$ can be computed in $O(k^3 log n)$ with `mat_pow`,
+e.g., Fibonacci: `mat_pow(Mat<Mint>{ { 1, 1 }, { 1, 0 } }, n)[0][1]`. For
+$(min, +)$ products (shortest walks with exactly $n$ edges), replace `+=` and `*`
+in `operator*` and the identity in `mat_pow`.
 
 #sourcefile(MATH_COLOR, "math/matrix.cpp", showrange: (3, INFI))
 
@@ -577,13 +640,14 @@ Implementation is shown below:
 
 === Convex Hull
 
-The convex hull is the _smallest convex polygon_ that contains all the given points. This
-implementation uses the monotone chain algorithm, i.e., find the leftmost and rightmost points.
-If multiple points are found, take the lowest of the left and the highest of the right. Draw a line
-connecting the two points to split it into two sets, before constructing an upper and lower hull.
+The convex hull is the _smallest convex polygon_ that contains all the given
+points. This implementation uses the monotone chain algorithm: sort the points,
+then build the lower hull from left to right and the upper hull from right to
+left, popping points that do not turn left. Runs in $O(n log n)$.
 
-You need to remember to remove duplicate points in the input! Because this implementation yields
-the points in clockwise order, you need to reverse the output to get it in anticlockwise order.
+The hull is returned counter-clockwise (reverse it for clockwise). Collinear points
+on the boundary are dropped unless `keep_collinear` is set. Duplicates are removed
+first, so they need no special handling.
 
 #sourcefile(MATH_COLOR, "math/convex_hull.cpp", showrange: (3, INFI))
 
@@ -613,19 +677,23 @@ In the future, try adding line/line intersections, line/circle intersections, su
 == String Splitting
 
 Because `C++` doesn't offer a `split` function by default, we may have to
-write our own sometimes.
+write our own sometimes. For a single delimiter, `s | Vs::split(' ')` also works,
+but it keeps empty pieces.
 
 #sourcefile(STRING_COLOR, "strings/string_split.cpp", showrange: (3, INFI))
 
 == Hashing
 
-You may use two different prime numbers to create a stronger hash.
+Polynomial hashing modulo the prime $2^61 - 1$ with a random base, so a single
+hash is safe against anti-hash tests. To compare substrings of different strings,
+hash both: the base is shared.
 
-#sourcefile(STRING_COLOR, "strings/hash.cpp", showrange: (85, INFI))
+#sourcefile(STRING_COLOR, "strings/hash.cpp", showrange: (3, INFI))
 
 == Manacher's Algorithm
 
-Computes the maximum length of a palindrome centered at any index.
+Computes the length of the longest palindrome around every center in $O(n)$,
+odd- and even-length ones alike (`2n - 1` centers).
 
 #sourcefile(STRING_COLOR, "strings/manacher.cpp", showrange: (3, INFI))
 
@@ -633,33 +701,39 @@ Computes the maximum length of a palindrome centered at any index.
 
 The _Z-function_ of a string is an array of length $n$ where the $i$\-th
 element is equal to the greatest number of characters starting from
-position $i$ that coincides with the first characters of the string.
+position $i$ that coincides with the first characters of the string. To find a
+pattern `p` in `s`, run it on `p + '#' + s` and look for `z[i] >= |p|`.
 
 #sourcefile(STRING_COLOR, "strings/z_function.cpp", showrange: (3, INFI))
 
 == Trie
 
+`prefix_cnt` counts the inserted words passing through a node; summing it along
+the path of `s` gives the sum of $"LCP"(s, w)$ over all inserted words $w$.
+
 #sourcefile(STRING_COLOR, "strings/trie.cpp", showrange: (3, INFI))
 
-You can also find the maximum XOR of a subarray.
+A binary trie answers "maximum XOR with an inserted value" queries, which gives
+the maximum XOR of a subarray via prefix XORs.
 
 #sourcefile(STRING_COLOR, "strings/max_xor_subarray.cpp", showrange: (3, INFI))
 
 == Suffix Array
 
-A _suffix array_ contains integers that represent the _starting indexes_
-of all suffixes of a given string, in sorted order.
+A _suffix array_ contains the _starting indexes_ of all suffixes of a given
+string, in sorted order; built in $O(n log n)$. `lcp` (Kasai) gives the longest
+common prefix of adjacent suffixes. For two arbitrary suffixes `i != j`, their LCP
+is the minimum of `lcp` over `[min(rank[i], rank[j]), max(rank[i], rank[j]) - 1]`
+(use a `SparseTable`). The number of distinct substrings is
+$n(n + 1) / 2 - sum "lcp"$.
 
 #sourcefile(STRING_COLOR, "strings/suffix_array.cpp", showrange: (3, INFI))
 
-You can also modify it to retrieve the length of the longest common prefix
-between two suffixes starting at `i` and `j`.
-
-#sourcefile(STRING_COLOR, "strings/lcp.cpp", showrange: (3, INFI))
-
 == Aho-Corasick Algorithm
 
-This variant checks if any substring of a string `s` matches any string in
-the dictionary.
+Matches many patterns against a text at once in $O(sum |p| dot 26 + |s|)$.
+`count(s) > 0` iff some pattern occurs in `s`. For per-pattern counts, add 1 to
+the node reached after each character of `s`, then push the totals up the
+suffix-`link` tree in reverse BFS order.
 
 #sourcefile(STRING_COLOR, "strings/aho_corasick.cpp", showrange: (3, INFI))

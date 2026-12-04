@@ -1,6 +1,5 @@
 #include "../templates/base_template.hpp"
 
-mt19937 gen(chrono::steady_clock::now().time_since_epoch().count());
 uniform_int_distribution dist(0, INT_MAX);
 
 struct Node {
