@@ -9,7 +9,8 @@
 #set raw(theme: "themes/Lazy.tmTheme")
 #set heading(numbering: "1.")
 
-#show raw: set text(font: "Maple Mono", size: 6pt)
+// NOTE: no ligatures, so the code reads exactly as it is typed
+#show raw: set text(font: "Maple Mono", size: 6pt, features: (calt: 0))
 
 #import "@preview/codelst:2.0.2": sourcecode as codelst-sourcecode, sourcefile as codelst-sourcefile
 
@@ -120,6 +121,17 @@ back the original value.
 auto b = a;
 O(b); // NOTE: sort and remove duplicates
 for (ll &x : a) x = R::lower_bound(b, x) - B(b);
+```
+
+== Rotation
+
+The second argument is the element that ends up first. Needs `0 <= k <= n`, so
+use `k %= n` first.
+
+```cpp
+// NOTE: with k = 2
+R::rotate(a, B(a) + k); // NOTE: left by k, "abcde" -> "cdeab"
+R::rotate(a, E(a) - k); // NOTE: right by k, "abcde" -> "deabc"
 ```
 
 == Order Statistic Tree
@@ -247,6 +259,19 @@ ancestor of `u` with `weight` $<= w$. The final root is `find(0)` (if connected)
 #sourcefile(DSU_COLOR, "dsu/krt.cpp", showrange: (3, INFI))
 
 = Sorting
+
+== Ranges
+
+Prefer a projection (the third argument) over a handwritten comparator.
+
+```cpp
+R::sort(a, greater{});           // NOTE: descending
+R::sort(a, {}, &Item::w);        // NOTE: by a member
+R::stable_sort(a, {}, &Item::w); // NOTE: ties keep their order
+R::nth_element(a, B(a) + k);     // NOTE: a[k] = k-th smallest, O(n)
+// NOTE: by a key, here w descending then id ascending
+R::sort(a, {}, [](auto &p) { return pair{ -p.w, p.id }; });
+```
 
 == Custom `struct`/`class`
 
