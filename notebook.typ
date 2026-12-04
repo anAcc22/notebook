@@ -314,6 +314,22 @@ to be taken.
 
 #sourcefile(MATCHING_COLOR, "matching/min_vertex_cover.cpp", showrange: (3, INFI))
 
+=== Kuhn's Algorithm
+
+Same input and output as `hopcroft_karp`, but shorter and slower: $O(V E)$, fine
+up to about $10^8$. For each left vertex `u`, a DFS looks for a free right vertex.
+If the right vertex is taken, it tries to move its partner somewhere else.
+
+*Weight trick.* Suppose each left vertex has a weight (e.g., a profit), and you
+want the matched left vertices to have the largest total weight. Try the left
+vertices from heaviest to lightest: replace the last loop with
+`for (int u : order) seen.assign(rsize, false), dfs(u);` where `order` is sorted
+by weight, heaviest first. This works because a vertex that gets matched never
+becomes unmatched later. The result is still a maximum matching. Hopcroft-Karp
+cannot do this.
+
+#sourcefile(MATCHING_COLOR, "matching/kuhn.cpp", showrange: (3, INFI))
+
 == Perfect Matching
 
 A perfect matching is one where every vertex is included in exactly one edge of the
@@ -322,6 +338,35 @@ rows a distinct column out of `m >= n`, minimizing the total cost. To obtain the
 maximum weight variant, negate all the costs (and the answer).
 
 #sourcefile(MATCHING_COLOR, "matching/min_weight_perfect_matching.cpp", showrange: (3, INFI))
+
+== General Matching
+
+Maximum matching in any undirected graph, not just bipartite ones (Edmonds'
+blossom algorithm). Odd cycles are what make this harder, and the algorithm
+handles them by shrinking each one into a single vertex. Runs in $O(V^3)$, which
+is fast in practice (under 0.1 s for $V = 1000$). The matching size is the number
+of `u` with `match[u] != -1`, divided by 2.
+
+#sourcefile(MATCHING_COLOR, "matching/general_matching.cpp", showrange: (3, INFI))
+
+== Useful Facts
+
+$|S|$ means the number of vertices in a set $S$. $V$ is the number of vertices.
+
+- *König* (bipartite only): max matching = min vertex cover.
+- *Max independent set* (largest set of vertices with no edge between any two
+  of them, bipartite only): $V$ - max matching. It is every vertex that is not
+  in the min vertex cover.
+- *Min edge cover* (fewest edges touching every vertex, any graph): $V$ - max
+  matching. Needs no isolated vertices. To build it, take the matching, then add
+  one edge for every unmatched vertex.
+- *Hall* (bipartite): every left vertex can be matched iff for every set $S$ of
+  left vertices, the number of right vertices next to $S$ is at least $|S|$.
+- *Min path cover in a DAG* (fewest paths covering every vertex, no shared
+  vertices): make a bipartite graph with a left and a right copy of every
+  vertex. For every edge $u -> v$, connect left $u$ to right $v$. The answer is
+  $V$ - max matching. If paths may share vertices, first add an edge $u -> v$
+  whenever $v$ is reachable from $u$.
 
 = Square Root Decomposition
 
