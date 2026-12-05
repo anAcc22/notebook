@@ -1,21 +1,12 @@
-#include "../templates/base_template.hpp"
+#include "segments.cpp"
 
-struct Point {
-  ll x, y;
-  auto operator<=>(const Point &) const = default;
-};
-// NOTE: > 0 iff o -> a -> b turns left (counter-clockwise)
-ll cross(Point o, Point a, Point b) {
-  return (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
-}
 // NOTE: counter-clockwise from the lowest leftmost point,
 //       duplicate points are fine
 V<Point> convex_hull(V<Point> pts, bool keep_collinear = false) {
   O(pts);
   if (S(pts) <= 2) return pts;
   auto bad = [&](Point a, Point b, Point c) { // NOTE: pop b?
-    return keep_collinear ? cross(a, b, c) < 0
-                          : cross(a, b, c) <= 0;
+    return keep_collinear ? a.cross(b, c) < 0 : a.cross(b, c) <= 0;
   };
   V<Point> hull;
   F(pass, 0, 2) { // NOTE: lower hull, then upper hull

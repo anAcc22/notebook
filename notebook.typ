@@ -1021,10 +1021,63 @@ Time complexities are $O(n log n)$ unless stated otherwise
 
 == Number Theoretic Transform
 
-`conv(a, b)` returns the product of two polynomials modulo $998244353$. For
-arbitrary integer results, use a few NTT primes and combine via CRT.
+`conv(a, b)` returns the product of two polynomials modulo $998244353$.
+`conv<P>(a, b)` uses another NTT prime `P`. `conv_any(a, b, m)` works for any
+modulus, e.g. $10^9 + 7$, by running 3 primes and combining them with CRT. It is
+about 3 times slower. Leave out `m` to get exact results (if they fit in `ll`).
 
 #sourcefile(CONVOLUTION_COLOR, "convolution/ntt.cpp", showrange: (3, INFI))
+
+=== Usage Tips
+
+_Counting pair sums:_ square the frequency polynomial. The counts can exceed
+the modulus, so use `conv_any`.
+```cpp
+// NOTE: ways[k] = number of pairs i < j with a[i] + a[j] = k
+V<ll> f(mx + 1);
+for (ll x : a) f[x]++;
+auto ways = conv_any(f, f);
+for (ll x : a) ways[2 * x]--; // NOTE: drop i = j
+for (ll &w : ways) w /= 2;    // NOTE: {i, j} was counted twice
+```
+For negative values, add an offset `off` to every value first. The sum `k` is
+then at index `k + 2 * off`.
+
+_Multiplying many polynomials:_ one by one can be $O(n^2)$. Always multiply the
+two shortest ones instead. That is $O(n log^2 n)$ in total.
+```cpp
+auto cmp = [](auto &x, auto &y) { return S(x) > S(y); };
+priority_queue<V<ll>, V<V<ll>>, decltype(cmp)> pq(cmp, ps);
+while (S(pq) > 1) {
+  auto x = pq.top();
+  pq.pop();
+  auto y = pq.top();
+  pq.pop(), pq.push(conv(x, y));
+}
+// NOTE: the product is pq.top()
+```
+
+_Matching with wildcards:_ give `?` the value 0 and each letter a value from 1.
+The pattern fits at `i` iff $sum_j p_j t_(i+j) (p_j - t_(i+j))^2 = 0$. Expand
+the square into 3 convolutions, with `p` reversed. Working mod a prime, there is
+a tiny chance of a false match. Use `conv_any` to be exact.
+```cpp
+// NOTE: ok[i] = p fits in t starting at i, '?' matches anything
+auto val = [](char c) -> ll { return c == '?' ? 0 : c - 'a' + 1; };
+int n = S(t), m = S(p);
+V<V<ll>> tp(4, V<ll>(n, 1)), pp(4, V<ll>(m, 1)); // NOTE: powers
+F(e, 1, 4) {
+  F(i, 0, n) tp[e][i] = tp[e - 1][i] * val(t[i]);
+  F(j, 0, m) pp[e][m - 1 - j] = pp[e - 1][m - 1 - j] * val(p[j]);
+}
+auto x = conv(pp[3], tp[1]), y = conv(pp[2], tp[2]);
+auto z = conv(pp[1], tp[3]);
+V<int> ok(n - m + 1);
+F(i, 0, n - m + 1) {
+  ll k = i + m - 1;
+  ok[i] = (x[k] - 2 * y[k] + z[k]) % 998'244'353 == 0;
+}
+```
 
 == FWHT (AND)
 
@@ -1066,6 +1119,34 @@ solutions are $(x + k b / g, y - k a / g)$.
 
 #sourcefile(MATH_COLOR, "math/extended_euclid.cpp", showrange: (3, INFI))
 
+=== Chinese Remainder Theorem
+
+You know the remainder of a secret `x` when divided by `m1`, and when divided by
+`m2`. CRT finds `x`. The answers are exactly `x`, `x + L`, `x + 2L`, ... where
+`L = lcm(m1, m2)`, and `crt` returns the smallest one with `L`. Sometimes there
+is no answer, e.g. `x = 1 (mod 4)` and `x = 2 (mod 6)`: the first says `x` is
+odd, the second says it is even.
+
+Examples:
+- A bus comes at minutes 4, 10, 16, ... (`x = 4 (mod 6)`). A train comes at
+  minutes 8, 18, 28, ... (`x = 8 (mod 10)`). `crt(4, 6, 8, 10)` gives
+  `{28, 30}`: both come at minute 28, then every 30 minutes.
+- An answer is too big to compute directly, but you can find it mod a few small
+  primes. CRT glues the results back together.
+- More than 2 equations: merge them one at a time.
+```cpp
+ii cur = { 0, 1 }; // NOTE: x = 0 (mod 1) allows any x
+bool ok = true;
+for (auto [a, m] : eqs) { // NOTE: eqs = list of {a, m}
+  auto r = crt(cur[0], cur[1], a, m);
+  if (!r) { ok = false; break; } // NOTE: no x works
+  cur = *r;
+}
+// NOTE: eqs {2, 3}, {3, 5}, {2, 7} give cur = {23, 105}
+```
+
+#sourcefile(MATH_COLOR, "math/crt.cpp", showrange: (3, INFI))
+
 == `Mint`
 
 Constructing from any `ll` (including negatives) normalizes it. Requires
@@ -1073,6 +1154,66 @@ Constructing from any `ll` (including negatives) normalizes it. Requires
 `MOD` for `/` and `inv`.
 
 #sourcefile(MATH_COLOR, "math/mint.cpp", showrange: (3, INFI))
+
+=== Binomials
+
+Needs `n < MOD`. For huge `n` with a small prime `p`, use _Lucas:_
+`nCk mod p` is the product of `nCk(n_i, k_i)` over the base-`p` digits `n_i`
+and `k_i` of `n` and `k` (use `Comb` with `MOD = p`).
+
+#sourcefile(MATH_COLOR, "math/comb.cpp", showrange: (3, INFI))
+
+== Combinatorics
+
+- _Stars and bars:_ the ways to put `n` identical balls into `k` boxes is
+  `nCk(n + k - 1, k - 1)`. If every box needs at least one ball, it is
+  `nCk(n - 1, k - 1)`. Same as the number of solutions of
+  $x_1 + dots + x_k = n$ with all $x_i >= 0$ (or $>= 1$).
+- _Catalan:_ $C_n = binom(2n, n) / (n + 1)$: 1, 1, 2, 5, 14, 42, ... It counts
+  balanced bracket strings with `n` pairs, binary trees with `n` nodes, paths
+  from `(0, 0)` to `(n, n)` with steps right/up that never go above the
+  diagonal, and ways to cut a convex polygon with `n + 2` sides into triangles.
+- _Derangements_ (permutations with no `p[i] = i`): $D_0 = 1$, $D_1 = 0$,
+  $D_n = (n - 1)(D_(n-1) + D_(n-2))$.
+- _Inclusion-exclusion:_ to count items with none of the bad properties, take
+  the sum over every set `T` of properties of $(-1)^(|T|)$ times the number of
+  items that have all properties in `T`.
+- _Burnside:_ to count objects up to symmetry (rotations, flips), average over
+  all symmetries the number of colourings that the symmetry leaves unchanged.
+  Necklaces with `n` beads and `c` colours, up to rotation:
+  $1/n sum_(i=0)^(n-1) c^(gcd(i, n))$.
+
+_Stirling numbers of the 2nd kind_ $S(n, k)$: the ways to split `n` different
+items into `k` non-empty groups, where the groups have no order. Item `n` either
+starts a new group, or joins one of the `k` groups:
+$S(n, k) = S(n - 1, k - 1) + k S(n - 1, k)$.
+
+There is also a direct formula, from inclusion-exclusion on the empty boxes
+(then divide by $k!$ since the groups have no order):
+$S(n, k) = 1/k! sum_(i=0)^k (-1)^i binom(k, i) (k - i)^n$.
+It is $O(k log n)$, so it works for huge `n`. For all `k` at once, it is one
+convolution of $(-1)^i / i!$ and $i^n / i!$ (use `MOD = 998244353`).
+- `n` different balls into `k` different boxes, no box empty: $k! S(n, k)$.
+- Ways to split `n` items into any number of groups (Bell numbers):
+  $sum_k S(n, k)$.
+- _1st kind_ (permutations of `n` with exactly `k` cycles):
+  $c(n, k) = c(n - 1, k - 1) + (n - 1) c(n - 1, k)$.
+```cpp
+V<V<Mint>> st(n + 1, V<Mint>(n + 1)); // NOTE: st[i][j] = S(i, j)
+st[0][0] = 1;
+F(i, 1, n + 1) F(j, 1, i + 1) {
+  st[i][j] = st[i - 1][j - 1] + j * st[i - 1][j];
+}
+// NOTE: one S(n, k) in O(k log n), c must have size >= k
+Mint stirling(ll n, int k, Comb &c) {
+  Mint res = 0;
+  G(i, 0, k) {
+    Mint term = c.nCk(k, i) * Mint(k - i).pow(n);
+    res += i % 2 ? -term : term;
+  }
+  return res * c.inv_fact[k];
+}
+```
 
 == Sieve of Eratosthenes
 
@@ -1107,6 +1248,20 @@ The _Frobenius number_ is the largest integer that _can't_ be
 expressed as a non-negative linear combination of two coprime integers
 $p$ and $q$. It is computed as $p q - p - q$.
 
+== Games
+
+- _Sprague-Grundy:_ a position's grundy value is the mex (smallest missing
+  non-negative number) of the grundy values of the positions you can move to. A
+  position is losing for the player to move iff its value is 0. For several
+  independent games played together, xor their values. Nim: a pile of size `x`
+  has value `x`.
+- _Moore's Nim-k_ (each move takes from up to `k` piles): the player to move
+  loses iff, for every bit, the number of piles with that bit set is divisible
+  by `k + 1`.
+- _Nim, plus a move that takes the same amount from every pile:_ for an odd
+  number of piles, it is the same as Nim (lose iff the xor is 0). For an even
+  number, use DP.
+
 == Matrix
 
 Linear recurrences of order $k$ can be computed in $O(k^3 log n)$ with `mat_pow`,
@@ -1115,6 +1270,35 @@ $(min, +)$ products (shortest walks with exactly $n$ edges), replace `+=` and `*
 in `operator*` and the identity in `mat_pow`.
 
 #sourcefile(MATH_COLOR, "math/matrix.cpp", showrange: (3, INFI))
+
+== XOR Basis
+
+Keeps a small set of numbers (at most 63) whose subset xors are exactly the
+subset xors of everything inserted. It is Gaussian elimination over bits.
+
+Examples:
+- Max xor of a subset of `a`: insert all, then `max_xor()`.
+- Number of subsets of `a` (size `n`) with xor `x`: `2^(n - rank)` if
+  `can_make(x)`, else 0. The number of different subset xors is `2^rank`.
+- Max xor of a walk from `s` to `t` (edges may repeat): the answer is
+  `d[s] ^ d[t]` xor any set of cycles. Take `d` from a DFS tree, and insert the
+  xor of every cycle.
+```cpp
+V<ll> d(n, -1); // NOTE: xor from vertex 0 along the DFS tree
+XorBasis xb;
+auto dfs = [&](this auto &&dfs, int u) -> void {
+  for (auto [v, w] : adj[u]) {
+    if (d[v] == -1) d[v] = d[u] ^ w, dfs(v);
+    else xb.insert(d[u] ^ d[v] ^ w); // NOTE: a cycle
+  }
+};
+d[0] = 0, dfs(0);
+ll ans = xb.max_xor(d[s] ^ d[t]);
+```
+For vectors longer than 63 bits (e.g., parity of each prime's exponent), use
+`bitset` rows with the same idea.
+
+#sourcefile(MATH_COLOR, "math/xor_basis.cpp", showrange: (3, INFI))
 
 == Linear Algebra
 
@@ -1189,6 +1373,24 @@ Implementation is shown below:
 
 == Geometry
 
+=== Points And Segments
+
+Everything uses exact integers. `a.cross(b, c)` is positive if `a -> b -> c`
+turns left (counter-clockwise), negative if it turns right, and 0 if the three
+points are on one line. It is also twice the signed area of triangle `abc`.
+`check_inter` counts touching ends and overlapping collinear segments, and also
+works when a segment is a single point.
+
+#sourcefile(MATH_COLOR, "math/segments.cpp", showrange: (3, INFI))
+
+=== Point In Polygon
+
+Cast a ray from `p` to the right and count how many edges it crosses: odd means
+inside. Each edge uses a half-open `y` range, so a ray through a vertex is not
+counted twice. Points on an edge are checked first.
+
+#sourcefile(MATH_COLOR, "math/polygon.cpp", showrange: (3, INFI))
+
 === Convex Hull
 
 The convex hull is the _smallest convex polygon_ that contains all the given
@@ -1198,9 +1400,40 @@ left, popping points that do not turn left. Runs in $O(n log n)$.
 
 The hull is returned counter-clockwise (reverse it for clockwise). Collinear points
 on the boundary are dropped unless `keep_collinear` is set. Duplicates are removed
-first, so they need no special handling.
+first, so they need no special handling. Uses `Point` from above.
 
 #sourcefile(MATH_COLOR, "math/convex_hull.cpp", showrange: (3, INFI))
+
+=== Farthest Pair
+
+The farthest two points are both on the convex hull. Walk around the hull with
+two pointers (_rotating calipers_): for each edge `i`, move `j` forward while it
+gets further from that edge. `j` only goes around once, so it is $O(n)$ after
+the hull. Returns the _squared_ distance.
+
+#sourcefile(MATH_COLOR, "math/farthest_pair.cpp", showrange: (3, INFI))
+
+=== Closest Pair
+
+Sweep the points by `x`. Keep the points whose `x` is within the best distance
+`d` so far, in a set sorted by `y`. A new point only needs to check the points
+with `y` in `[y - d, y + d]`, and there are only a few of those. Returns the
+_squared_ distance. Points are `ii = {x, y}`.
+
+#sourcefile(MATH_COLOR, "math/closest_pair.cpp", showrange: (3, INFI))
+
+=== k-d Tree
+
+Nearest neighbour queries, in any number of dimensions `D`. The points are split
+in half by `x`, then each half by `y`, and so on, using `nth_element` (no extra
+memory). A query searches the side with `q` first, and only checks the other
+side if the splitting line is closer than the best answer so far. Fast on
+random-looking data, but $O(n)$ per query in the worst case.
+- Nearest point to `q`: `kd.nearest(q)`.
+- Closest pair: `ckmn(ans, kd.nearest(kd.pts[i], i))` for every `i`. Use the
+  index into `kd.pts`, since `build` reorders it.
+
+#sourcefile(MATH_COLOR, "math/kd_tree.cpp", showrange: (3, INFI))
 
 === Various Geometry Tools
 
