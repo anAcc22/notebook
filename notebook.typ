@@ -611,6 +611,28 @@ drop `agg[0][up[0][u]]` from the last line.
 
 #sourcefile(GRAPH_COLOR, "graphs/value_ancestor.cpp", showrange: (3, INFI))
 
+=== Virtual Tree
+
+For many queries that each mark `k` nodes (sum of `k` bounded): keep only the
+marked nodes and their pairwise LCAs (where their paths meet), at most $2k - 1$
+nodes. Link each to its nearest kept ancestor and run the tree DP on that. A
+chain of dropped nodes becomes one edge of length `depth[u] - depth[p]`.
+- `tin[u]` = DFS entry time (`tin[u] = timer++` on entry). A subtree is one
+  block of consecutive `tin`.
+- Sort the marked nodes by `tin`. Every pairwise LCA is the LCA of some
+  neighbouring pair, so add those $k - 1$ LCAs, then sort and dedup again. The
+  parent of each node is the LCA of it and the node just before it.
+- The top node is the LCA of all marked nodes. Add the root if the DP needs it.
+  Reset only the kept nodes after each query, not a size-`n` array.
+
+_Distinct colours in every subtree:_ for each colour, sort its nodes by `tin`.
+Put $+1$ on each node and $-1$ on the LCA of each neighbouring pair. The answer
+for `u` is the sum over its subtree (a `tin` range). Why: the colour's nodes
+inside the subtree are a run $v_l, ..., v_r$, giving $r - l + 1$ plus ones and
+$r - l$ minus ones. The LCAs with nodes outside lie above `u`. So each colour
+counts once. With colour updates, keep a `set` per colour ordered by `tin` and a
+Fenwick tree. A change only touches the node's neighbours in its set.
+
 == Heavy Light Decomposition
 
 Each path is split into $O(log n)$ contiguous ranges of positions, so path queries
