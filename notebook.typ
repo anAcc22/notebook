@@ -513,6 +513,20 @@ one iff it has at least two DFS children.
 
 #sourcefile(GRAPH_COLOR, "graphs/cut_vertices.cpp", showrange: (3, INFI))
 
+=== Block-Cut Tree
+
+A _block_ is a maximal part of the graph with no cut vertex inside it. Two blocks
+share at most one vertex, and that vertex is a cut vertex. The tree joins each
+block to all of its vertices. It has fewer than $2n$ nodes.
+- `u` is a cut vertex iff `S(tree[u]) >= 2`.
+- For `w` different from `u` and `v`: every `u`-`v` path passes through `w` iff
+  `w` is on the tree path from `u` to `v`. Check it with `Lift` on the tree:
+  `dist(u, w) + dist(w, v) == dist(u, v)`.
+- Two vertices lie on a common simple cycle iff they share a block with at
+  least 3 vertices (no multi-edges).
+
+#sourcefile(GRAPH_COLOR, "graphs/block_cut_tree.cpp", showrange: (3, INFI))
+
 == Edge Cactus
 
 Every edge belongs to at most one cycle. In a DFS tree, every cycle is exactly one
@@ -534,15 +548,35 @@ The snippet checks the degree conditions for the given `src` and connectivity
 (via the length of the result), so pick `src` as an odd/start vertex when one
 exists. For a circuit, check that the path ends at `src`. Self-loops are fine.
 
+How the stack works (Hierholzer):
+- Look at the top `u` of the stack.
+- If `u` has an unused edge, mark it used and push the other end.
+- Otherwise `u` is stuck. Pop it and append it to `path`.
+- At the end, `path` holds the answer in reverse.
+A stuck vertex is finished, so it is safe to write it down. Detours found later
+get spliced in at the right place automatically.
+
 #sourcefile(GRAPH_COLOR, "graphs/eulerian_path.cpp", showrange: (3, INFI))
 
 == Binary Lifting
 
 `up[k][u]` is the $2^k$-th ancestor of `u`. Answers $k$-th ancestor, LCA and
-distance queries in $O(log n)$. To aggregate along paths (e.g., path max), keep
-another table `mx[k][u]` built alongside `up` and combine it while jumping.
+distance queries in $O(log n)$. For path min/max/sum, use `ValueAncestor` below.
 
 #sourcefile(GRAPH_COLOR, "graphs/binary_lifting.cpp", showrange: (3, INFI))
+
+=== Path Queries
+
+Same as `Lift`, plus `agg[k][u]`: the `op` of `u` and the $2^k - 1$ nodes above
+it. `query(u, v)` is `op` over every node on the path, both ends included, in
+$O(log n)$. `op` can be min, max, sum, gcd, xor, etc. Set `ID` to match: `max()`
+for min, `0` for sum and xor. There are no updates. Use HLD for those.
+
+For edge weights (e.g., max edge on a path in an MST), store each edge's weight at
+its child end. Each tree is rooted at its smallest node. Then skip the LCA: in `query`, return `res` when `u == v`, and
+drop `agg[0][up[0][u]]` from the last line.
+
+#sourcefile(GRAPH_COLOR, "graphs/value_ancestor.cpp", showrange: (3, INFI))
 
 == Heavy Light Decomposition
 
@@ -562,6 +596,33 @@ instead: there are at most two of them, so compare the sorted lists of ids.
 
 #sourcefile(GRAPH_COLOR, "graphs/tree_hashing.cpp", showrange: (3, INFI))
 
+A node's id is a label for the sorted list of its children's ids. A new list gets
+the next free number. Example: edges 0-1, 0-2, 2-3, root 0, fresh `ids`:
+- Node 1 is a leaf. Its list is `[]`, which is new, so it gets id 0.
+- Node 3 is a leaf. `[]` is already known, so it also gets id 0.
+- Node 2 has one child of id 0. `[0]` is new, so it gets id 1.
+- Node 0 has children of ids 0 and 1. `[0, 1]` is new, so it gets id 2.
+
+Usage. Keep _one_ `ids` map for everything you compare. Ids from different maps
+mean nothing to each other.
+```cpp
+map<V<int>, int> ids;
+// NOTE: rooted trees a (root 0) and b (root 3): same shape?
+bool same = tree_id(a, 0, ids) == tree_id(b, 3, ids);
+// NOTE: unrooted trees: compare the vectors
+bool same2 = unrooted_id(a, ids) == unrooted_id(b, ids);
+// NOTE: group many unrooted trees by shape
+map<V<int>, int> groups;
+for (auto &t : trees) groups[unrooted_id(t, ids)]++;
+// NOTE: S(groups) = number of different shapes
+```
+- With a fresh `ids`, after one `tree_id` call, `S(ids)` is the number of
+  different subtree shapes in that tree.
+- To compare subtrees inside one tree (e.g., "which nodes have the same subtree
+  shape"), store the id of every node: save the return value into `id[u]` inside
+  `dfs`.
+- `unrooted_id` needs a connected tree.
+
 == Centroid Decomposition
 
 Every path in the tree passes through the highest centroid on it, and each node
@@ -571,6 +632,15 @@ query, take the minimum of `best[c] + d` over `anc[u]`.
 
 #sourcefile(GRAPH_COLOR, "graphs/centroid_decomposition.cpp", showrange: (3, INFI))
 
+== Strongly Connected Components
+
+Kosaraju. `comp[u]` numbers the components in topological order, so every edge
+`u -> v` has `comp[u] <= comp[v]`. To build the condensation DAG, add an edge
+`comp[u] -> comp[v]` for every edge with `comp[u] != comp[v]`. It may have
+duplicate edges.
+
+#sourcefile(GRAPH_COLOR, "graphs/scc.cpp", showrange: (3, INFI))
+
 == 2-SAT
 
 `add_clause(u, a, v, b)` adds the clause $(x_u = a) or (x_v = b)$. Other
@@ -579,11 +649,21 @@ constraints in terms of clauses:
 - $x_u => x_v$: `add_clause(u, 0, v, 1)`.
 - $x_u xor x_v$: `add_clause(u, 0, v, 0), add_clause(u, 1, v, 1)`.
 
-`solve` returns an assignment, or `nullopt` if none exists. `scc` is usable on its
-own: components are numbered in topological order of the condensation (so an edge
-`u -> v` has `comp[u] <= comp[v]`).
+`solve` returns an assignment, or `nullopt` if none exists. Uses `scc` from above.
 
 #sourcefile(GRAPH_COLOR, "graphs/two_sat.cpp", showrange: (3, INFI))
+
+== Dominator Tree
+
+Fix a start node `src` in a directed graph. `d` _dominates_ `u` if every path from
+`src` to `u` passes through `d`. It is like cut vertices, but for directed graphs.
+The dominators of `u` form a chain: `u`, `idom[u]`, `idom[idom[u]]`, ..., `src`.
+So the `idom` links form a tree rooted at `src`, and `d` dominates `u` iff `d` is
+an ancestor of `u` in that tree.
+- Nodes every `src` to `t` path must pass through: walk up from `t`.
+- Number of nodes that `u` dominates: the subtree size of `u`.
+
+#sourcefile(GRAPH_COLOR, "graphs/dominator_tree.cpp", showrange: (3, INFI))
 
 == Small-To-Large Merging
 
@@ -593,6 +673,22 @@ total of $O(n log^2 n)$. Swapping two `set`s is $O(1)$. The following snippet
 solves CSES's Distinct Colors (the number of distinct colors in each subtree).
 
 #sourcefile(GRAPH_COLOR, "graphs/small_to_large.cpp", showrange: (3, INFI))
+
+== Useful Facts
+
+- _Cayley:_ there are $n^(n-2)$ labelled trees on $n$ vertices.
+- _Even subgraphs:_ the number of edge subsets where every vertex has even degree
+  is $2^(m - n + c)$, where $c$ is the number of components. $m - n + c$ is the
+  number of non-tree edges of a DFS.
+- _Borůvka MST:_ each round, every component picks its cheapest outgoing edge.
+  Add all of them and merge. There are $O(log n)$ rounds. Useful when the edges are
+  implicit (e.g., the weight is a formula like `a[u] ^ a[v]`), as long as you can
+  find the cheapest outgoing edge fast. Break ties by edge id, or cycles can form.
+- _Knight's tour:_ always move to the square with the fewest onward moves.
+- _Coloring with $k$ colors (backtracking):_ color vertices from largest degree
+  to smallest. At each vertex, only try colors up to `max_used + 1`. The unused
+  colors are all the same, so trying more of them is wasted work. To find the
+  minimum $k$, try $k = 1, 2, dots$ one by one instead of binary search.
 
 = Flows
 
