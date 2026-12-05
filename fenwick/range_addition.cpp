@@ -9,10 +9,10 @@ struct RangeFenwick {
     b1.add(l, x), b1.add(r + 1, -x);
     b2.add(l, x * l), b2.add(r + 1, -x * (r + 1));
   }
-  T prefix(int r) {
+  T prefix(int r) { // NOTE: sum of [0, r)
     return b1.prefix(r) * r - b2.prefix(r);
-  } // [0, r)
-  T query(int l, int r) {
+  }
+  T query(int l, int r) { // NOTE: inclusive [l, r]
     return prefix(r + 1) - prefix(l);
-  } // [l, r]
+  }
 };

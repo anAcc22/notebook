@@ -707,17 +707,110 @@ edges with positive residual capacity (`parent[u] >= 0`).
 
 The default choice. `add_edge` returns an id for `flow_on`. Calling `max_flow`
 again after adding more edges returns the _additional_ flow. To compute a flow from
-scratch (e.g., to a new sink), build a fresh `Dinic`.
+scratch (e.g., to a new sink), build a fresh `Dinic`. After `max_flow`,
+`min_cut()` lists the ids of the edges `u -> v` in a minimum cut, and
+`on_source_side(u)` tells which side `u` is on.
 
 #sourcefile(FLOW_COLOR, "flows/dinic.cpp", showrange: (3, INFI))
+
+=== Lower Bounds
+
+Each edge `u -> v` needs `lo <= flow <= cap`. Force `lo` units through every edge
+first. Now some nodes get more flow in than out, and some the other way. A new
+source `ss` feeds the extra in, and a new sink `tt` drains the extra out. The edge
+`t -> s` lets the `s`-`t` flow loop around. If `ss` can't push everything, no
+valid flow exists.
+```cpp
+// NOTE: es = edges {u, v, lo, cap} on nodes 0..n-1
+Dinic d(n + 2);
+int ss = n, tt = n + 1;
+V<ll> ex(n); // NOTE: forced flow in - forced flow out
+V<int> ids;
+for (auto [u, v, lo, cap] : es) {
+  ids.P(d.add_edge(u, v, cap - lo));
+  ex[v] += lo, ex[u] -= lo;
+}
+d.add_edge(t, s, OO); // NOTE: skip for a circulation (no s, t)
+ll need = 0;
+F(x, 0, n) {
+  if (ex[x] > 0) d.add_edge(ss, x, ex[x]), need += ex[x];
+  if (ex[x] < 0) d.add_edge(x, tt, -ex[x]);
+}
+bool ok = d.max_flow(ss, tt) == need; // NOTE: false: impossible
+ll ans = d.max_flow(s, t); // NOTE: max s -> t flow, if ok
+// NOTE: flow on edge j is es[j].lo + d.flow_on(ids[j])
+```
+
+== Min-Cost Flow
+
+`solve(s, t, k)` sends `min(k, max flow)` units with the least total cost. Leave
+out `k` for min-cost max-flow. Each round finds one cheapest path, so it is slow
+when the flow is huge.
+
+Weighted bipartite matching (left `i`, right `j`):
+- Add `s -> i` and `j -> t` with cap 1, cost 0. Add `i -> j` with cap 1, cost `w`.
+- `solve(s, t)` gives the cheapest maximum matching. The two sides may have
+  different sizes, unlike Hungarian.
+- For max weight, use cost `-w` and negate the answer.
+- For max weight when not everyone has to be matched, also change
+  `dist[t] == OO` to `dist[t] >= 0` in `solve`. It then stops once another path
+  would not add weight.
+- `i` is matched to `j` iff `flow_on(id) == 1` for the `i -> j` edge.
+
+#sourcefile(FLOW_COLOR, "flows/mcmf.cpp", showrange: (3, INFI))
+
+== Modelling Tricks
+
+- _Several sources or sinks:_ add `ss -> s_i` and `t_i -> tt` with cap `OO`.
+- _Undirected edge_ `u`-`v` with cap `c`: `add_edge(u, v, c)` and
+  `add_edge(v, u, c)`.
+- _Vertex capacity_ `c` on `u`: split `u` into `u_in` and `u_out` (e.g., `u` and
+  `u + n`). Edges into `u` go to `u_in`, edges out of `u` leave from `u_out`. Add
+  `u_in -> u_out` with cap `c`.
+- _Edge-disjoint `s`-`t` paths:_ cap 1 on every edge. The answer is the max flow.
+  For vertex-disjoint paths, also split every vertex with cap 1.
+- _Project selection:_ project `i` gives profit `p[i]`, machine `j` costs `c[j]`,
+  and each project needs some machines (shared machines are paid once). Add
+  `s -> i` (cap `p[i]`), `j -> t` (cap `c[j]`), and `i -> j` (cap `OO`) for each
+  machine `j` that project `i` needs. Best profit = (sum of all `p[i]`) - max
+  flow. Take the projects and machines with `on_source_side`.
+- _Only to a different colour:_ node `u` has colour `col[u]` in `0..k-1`, and may
+  only send flow to colour nodes of other colours. Instead of $O(n k)$ edges, add
+  helper nodes `h[b][0]` and `h[b][1]` for each bit `b < __lg(k) + 1`. Add
+  `u -> h[b][1 - bit b of col[u]]` for every `b`, and `h[b][x] -> c` for every
+  colour `c` whose bit `b` is `x`. Two colours differ iff they differ in some
+  bit, so `u` reaches exactly the other colours. Use cap `OO` on the helper
+  edges, and limit `u` with the edge into it (e.g., `s -> u`).
 
 = Sparse Table
 
 $O(n log n)$ build, $O(1)$ queries for _idempotent_ operations (where
-`op(x, x) == x`), since the two blocks of a query may overlap. For sums, use a
-Fenwick tree or prefix sums instead.
+`op(x, x) == x`), since the two blocks of a query may overlap. For other
+associative ops (sum mod p, matrix product, composing functions, combining
+hashes), use `query_log`. It is $O(log n)$ and keeps the order of the blocks.
+For plain sums, prefix sums are simpler.
+
+- _Index of the min:_ use `T = pair<ll, int>` holding `{a[i], i}`. `query` then
+  returns the leftmost min with its index. With `max`, you get the rightmost max.
 
 #sourcefile(SPARSE_TABLE_COLOR, "sparse_table/rmq.cpp", showrange: (3, INFI))
+
+=== Binary Search On The Table
+
+How far can `r` go from `l` while `[l, r]` stays good? This works when the
+property only gets worse as `r` grows. Try jumps from big to small, and take each
+jump that keeps it good. It is $O(log n)$ with no outer binary search. Example
+with `op` = gcd: the largest `r` with gcd of `a[l..r]` at least `x`.
+```cpp
+int r = l - 1; // NOTE: [l, r] is good so far
+ll cur = 0;    // NOTE: gcd of [l, r], 0 = gcd identity
+H(k, S(t.st) - 1, 0) {
+  if (r + (1 << k) >= S(a)) continue;
+  ll nxt = t.op(cur, t.st[k][r + 1]);
+  if (nxt >= x) cur = nxt, r += 1 << k;
+}
+// NOTE: r is the answer, or l - 1 if even a[l] fails
+```
 
 = Fenwick Tree
 
@@ -746,6 +839,54 @@ This is a tiny bit faster compared to using lazy segment trees.
 
 #sourcefile(FENWICK_COLOR, "fenwick/range_addition.cpp", showrange: (3, INFI))
 
+== Bit-Packed Variant
+
+For very tight limits when each point is just on or off (e.g., counting points
+below a value). Points are packed 64 per word, and the tree only counts whole
+blocks of 64. The rest comes from a `popcount`. Setting a point that is already
+set does nothing. Use with the pragmas from the introduction.
+
+#sourcefile(FENWICK_COLOR, "fenwick/bit_fenwick.cpp", showrange: (3, INFI))
+
+== Offline Tricks
+
+_Distinct values in_ `[l, r]`: sort the queries by `r`. Sweep `i` from left to
+right, and keep a 1 only at the last place each value was seen.
+```cpp
+// NOTE: qs[r] = list of {l, query id} for queries ending at r
+Fenwick f(n);
+map<ll, int> last; // NOTE: last index of each value
+F(i, 0, n) {
+  if (last.contains(a[i])) f.add(last[a[i]], -1);
+  f.add(i, 1), last[a[i]] = i;
+  for (auto [l, id] : qs[i]) ans[id] = f.query(l, i);
+}
+```
+
+_Points in rectangles_, when the coordinates are too big for a 2D Fenwick:
+compress `y`, then sweep `x`. A rectangle's count is (points with `x <= x2`)
+minus (points with `x <= x1 - 1`), both inside `[y1, y2]`.
+```cpp
+// NOTE: pts = {x, y}, rect id has corners (x1, y1) and (x2, y2)
+V<ll> ys;
+for (auto [x, y] : pts) ys.P(y);
+O(ys);
+for (auto &[x, y] : pts) y = R::lower_bound(ys, y) - B(ys);
+V<array<ll, 3>> evs; // NOTE: {x, sign, rect id}
+F(id, 0, q) {
+  evs.P({ x2[id], 1, id }), evs.P({ x1[id] - 1, -1, id });
+}
+R::sort(evs), R::sort(pts);
+Fenwick f(S(ys));
+int p = 0;
+for (auto [x, sign, id] : evs) {
+  while (p < S(pts) && pts[p][0] <= x) f.add(pts[p++][1], 1);
+  ll lo = R::lower_bound(ys, y1[id]) - B(ys);
+  ll hi = R::upper_bound(ys, y2[id]) - B(ys);
+  ans[id] += sign * (f.prefix(hi) - f.prefix(lo));
+}
+```
+
 = Segment Tree
 
 == RMQ (Iterative)
@@ -754,6 +895,37 @@ Short and fast; it can help to avoid TLE. `ID` must satisfy `op(ID, x) == x`
 (e.g., `0` for sums, `numeric_limits<T>::min()` for `max`).
 
 #sourcefile(SEGMENT_TREE_COLOR, "segment_tree/rmq_iterative.cpp", showrange: (3, INFI))
+
+=== Walking Down The Tree
+
+`first(l, good)` finds the smallest `i >= l` where `good(op of [l, i])` holds, in
+$O(log n)$. It skips whole nodes that stay bad and only goes down into a node
+once the answer is inside it. `good` must stay true once it becomes true.
+- With sums: `first(0, [&](ll s) { return s >= k; })` is the first prefix with
+  sum at least `k`. Values must be non-negative.
+- With max: `first(l, [&](ll m) { return m >= x; })` is the first `i >= l` with
+  `a[i] >= x`.
+- With min: `first(l, [&](ll m) { return m <= x; })` is the first `i >= l` with
+  `a[i] <= x`.
+
+=== Custom Nodes
+
+`T` can be any struct, as long as `op` is associative. Example: max subarray
+sum. Each node keeps its sum, best prefix, best suffix and best subarray.
+```cpp
+struct Node {
+  ll sum, pre, suf, best; // NOTE: best = max subarray sum
+};
+// NOTE: inside SegTree<Node>, replace ID and op with these
+static constexpr Node ID = { 0, -OO, -OO, -OO };
+static Node op(Node x, Node y) {
+  return { x.sum + y.sum, max(x.pre, x.sum + y.pre),
+           max(y.suf, x.suf + y.sum),
+           max({ x.best, y.best, x.suf + y.pre }) };
+}
+// NOTE: the leaf for value v is { v, v, v, v }
+```
+If the empty subarray is allowed, take `max(0, query(l, r).best)`.
 
 == RMQ (Recursive, Monoidal)
 
@@ -797,6 +969,27 @@ branch off version `k`, use `roots.P(update(roots[k], pos, val))`. A copy of ver
 
 #sourcefile(SEGMENT_TREE_COLOR, "segment_tree/persistent_tree.cpp", showrange: (3, INFI))
 
+Example: count the values in `[lo, hi]` among `a[l..r]`, online. Version `i`
+holds how many times each value appears in `a[0..i-1]`. So the answer is
+version `r + 1` minus version `l`.
+```cpp
+auto vals = a;
+O(vals);
+PersistentSegTree<ll> t(V<ll>(S(vals))); // NOTE: all counts 0
+F(i, 0, n) {
+  ll pos = R::lower_bound(vals, a[i]) - B(vals);
+  ll cnt = t.query(t.roots[i], pos, pos);
+  t.roots.P(t.update(t.roots[i], pos, cnt + 1));
+}
+auto count = [&](int l, int r, ll lo, ll hi) -> ll {
+  ll pl = R::lower_bound(vals, lo) - B(vals);
+  ll pr = R::upper_bound(vals, hi) - B(vals) - 1;
+  if (pl > pr) return 0;
+  return t.query(t.roots[r + 1], pl, pr) -
+         t.query(t.roots[l], pl, pr);
+};
+```
+
 == Merge Sort Tree
 
 Each node stores the sorted values of its range, so it can count the items
@@ -809,6 +1002,18 @@ $<= x$ within a range. For strictly less, use `lower_bound` in `cnt`.
 Stores a collection of lines. Given an x coordinate, returns the minimum y coordinate on any of the lines. In this sense, it maintains the convex hull of the lines.
 
 #sourcefile(SEGMENT_TREE_COLOR, "segment_tree/li_chao_tree.cpp", showrange: (9, 90))
+
+=== Li Chao Tree With Segments
+
+Same idea, but a line can be added on a range `[lo, hi]` only. Leave out `lo` and
+`hi` for a whole line. All query points must be known in advance and passed in
+as `xs`. Each node keeps the line that wins at its middle. The other line can
+only win on one side, so it goes down that side.
+
+To get the max, add `{-m, -b}` and negate the answer. Don't flip the
+comparisons, it is easy to miss one. Make sure `m * x + b` fits in `ll`.
+
+#sourcefile(SEGMENT_TREE_COLOR, "segment_tree/li_chao_segments.cpp", showrange: (3, INFI))
 
 = Convolution
 

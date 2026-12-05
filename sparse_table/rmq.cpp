@@ -17,4 +17,13 @@ struct SparseTable {
     int k = __lg(r - l + 1);
     return op(st[k][l], st[k][r - (1 << k) + 1]);
   }
+  // NOTE: O(log n) query for any associative op (sum, matrix
+  //       product, ...): disjoint blocks, taken from left to right
+  T query_log(int l, int r) {
+    T res = st[0][l++];
+    H(k, S(st) - 1, 0) if (l + (1 << k) - 1 <= r) {
+      res = op(res, st[k][l]), l += 1 << k;
+    }
+    return res;
+  }
 };

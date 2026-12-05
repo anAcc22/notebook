@@ -49,4 +49,14 @@ struct Dinic {
   }
   // NOTE: after max_flow, the source side of a minimum cut
   bool on_source_side(int u) { return level[u] >= 0; }
+  // NOTE: after max_flow, ids of the edges u -> v in a minimum cut
+  //       (u on the source side, v not); their caps sum to the flow
+  V<int> min_cut() {
+    V<int> res;
+    for (int id = 0; id < S(edges); id += 2) {
+      int u = edges[id ^ 1].to, v = edges[id].to;
+      if (on_source_side(u) && !on_source_side(v)) res.P(id);
+    }
+    return res;
+  }
 };
