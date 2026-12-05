@@ -92,26 +92,20 @@ struct Tree {
   void upd(ll ql, ll qr, const U &updfn) {
     _upd(1ll, 0ll, n - 1ll, ql, qr, updfn);
   }
-
   void _upd_one(ll i, ll l, ll r, ll qi, const T &nv) {
     push(i, l, r);
-
     if (l == r) {
       // lazy[i] = lazy[i] + updfn;
       v[i] = nv;
       return;
     }
     ll m = (l + r) >> 1ll;
-
     if (qi <= m) _upd_one(i << 1ll, l, m, qi, nv);
     else _upd_one((i << 1ll) | 1ll, m + 1ll, r, qi, nv);
-
     v[i] = v[i << 1ll] + v[(i << 1ll) | 1ll];
   }
-
   void upd_one(ll qi, const T &nv) { _upd_one(1ll, 0ll, n - 1ll, qi, nv); }
 };
-
 /*
 This is the Monoid, the state of the segment tree
 Define as many attributes as you want in the constructor
@@ -130,11 +124,9 @@ struct Mono {
   inline Mono operator+(const Mono &o) const { return Mono(v + o.v); }
   static inline Mono identity() { return Mono(0ll); }
 };
-
 /*
 This is the Lazy Segtree Update Strategy
 Define as many attributes as you want in the constructor
-
 Then, upd implements a range update over a single node over [l, r]
 Given an old state (of type const Mono&) and the interval [l, r], what would
 the new state (of type Mono) be?

@@ -10,7 +10,6 @@ void gcd_transform(vector<ll>& A, const vector<ll>& primes, ll md) {
     }
   }
 }
-
 // Inverse GCD Transform
 void gcd_transform_inv(vector<ll>& A, const vector<ll>& primes, ll md) {
   ll N = A.size();

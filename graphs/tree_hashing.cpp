@@ -12,7 +12,6 @@ int tree_id(const V<V<int>> &adj, int root, map<V<int>, int> &ids) {
   };
   return dfs(root, -1);
 }
-
 // NOTE: one or two centroids of a 0-indexed tree
 V<int> centroids(const V<V<int>> &adj) {
   int n = S(adj);
@@ -28,7 +27,6 @@ V<int> centroids(const V<V<int>> &adj) {
   dfs(0, -1);
   return res;
 }
-
 // NOTE: unrooted trees: equal <=> isomorphic
 V<int> unrooted_id(const V<V<int>> &adj, map<V<int>, int> &ids) {
   V<int> res;

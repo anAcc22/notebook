@@ -6,7 +6,6 @@ void and_inplace(vector<ll>& P, ll md, bool inverse) {
       for (ll j = 0; j < len; j++) {
         ll u = P[i + j];
         ll v = P[i + len + j];
-
         if (!inverse) {
           P[i + j] = v;
           P[i + len + j] = (u + v >= md ? u + v - md : u + v);

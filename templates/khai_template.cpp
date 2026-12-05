@@ -1,6 +1,5 @@
 #include <bits/stdc++.h>
 using namespace std;
-
 #define task "a"
 #define etr "\n"
 #define ll long long

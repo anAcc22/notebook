@@ -35,6 +35,7 @@
 #let CONVOLUTION_COLOR = color.hsl(550deg, 70%, 40%)
 #let MATH_COLOR = color.hsl(600deg, 70%, 40%)
 #let STRING_COLOR = color.hsl(650deg, 70%, 40%)
+#let DP_COLOR = color.hsl(700deg, 70%, 40%)
 
 #let INFI = 1000
 
@@ -42,7 +43,7 @@
 
 Most snippets assume the following macros.
 
-#sourcefile(INTRODUCTION_COLOR, "templates/base_template.cpp", showrange: (1, 43))
+#sourcefile(INTRODUCTION_COLOR, "templates/base_template.cpp", showrange: (1, 35))
 
 == Template Gotchas
 
@@ -61,7 +62,7 @@ Most snippets assume the following macros.
 
 == Template (Khai)
 
-#sourcefile(INTRODUCTION_COLOR, "templates/khai_template.cpp", showrange: (1, 22))
+#sourcefile(INTRODUCTION_COLOR, "templates/khai_template.cpp", showrange: (1, 21))
 
 == Compilation
 
@@ -112,6 +113,40 @@ bit_ceil(ul(x))     // NOTE: smallest power of 2 >= x
 The template also has `pop(x)` (set bits), `lso(x)` (lowest set bit),
 `Z(x, i)` (bit `i` of `x`) and `W(x, y)` (`x` contains all bits of `y`).
 
+== Bitset
+
+`bitset<N>` is an array of bits where `&`, `|`, `^`, `<<`, `>>` and `count()`
+work on 64 bits at once, so a loop over it is about 64 times faster. Use it to
+speed up $O(n^2)$ boolean work: subset sums (`can |= can << x`), reachability
+(`reach[u] |= reach[v]`), or common neighbours
+(`(adj[u] & adj[v]).count()`). Loop over set bits with `b._Find_first()` and `b._Find_next(i)`
+(both return `N` when there are none). Add the `popcnt` pragma.
+
+`N` must be a constant. If the size is only known at runtime (e.g. many bitsets
+whose sizes add up to $10^6$), use `Bitset` below. It has the same ops, plus
+`a - b` (bits in `a` but not `b`). To loop over the set bits:
+```cpp
+for (int i = b.next(0); i < b.n; i = b.next(i + 1)) {}
+```
+
+#sourcefile(INTRODUCTION_COLOR, "others/bitset.cpp", showrange: (3, INFI))
+
+== Ternary Search
+
+Finds the peak of a function that goes up, then down. Example: `f(x)` is the
+profit at price `x`. Each step compares two points and throws away the side
+that cannot hold the peak.
+- On integers it is a binary search on "is `f` still going up at `mi`", i.e.
+  `f(mi) < f(mi + 1)`. `f` must be strictly increasing before the peak. If it
+  has flat parts before the peak, the search can get stuck on them.
+- On reals, 100 steps shrink the range by $(2/3)^100 approx 10^(-18)$.
+- For a minimum (e.g. `f` is convex), use `>` instead of `<`. Sums and maxes of
+  convex functions are convex, e.g. $sum |x - a_i|$ or $max_i (m_i x + b_i)$.
+- For a 2D convex `f(x, y)`, nest them: ternary search on `x`, where each
+  `f(x)` is a ternary search on `y`.
+
+#sourcefile(INTRODUCTION_COLOR, "others/ternary_search.cpp", showrange: (3, INFI))
+
 == Coordinate Compression
 
 Maps values to `0, 1, ..., S(b) - 1` while keeping their order. `b[a[i]]` gives
@@ -160,12 +195,10 @@ import sys
 from math import isqrt, gcd, lcm, comb
 from fractions import Fraction
 from decimal import Decimal, getcontext
-
 input = sys.stdin.readline  # NOTE: fast, but keeps the '\n'
 sys.setrecursionlimit(1 << 25)
 sys.set_int_max_str_digits(0)  # NOTE: int(s) on long strings
 getcontext().prec = 100  # NOTE: significant digits of Decimal
-
 isqrt(n)  # NOTE: exact floor(sqrt(n)), works for huge n
 Fraction(1, 3) + Fraction(1, 6)  # NOTE: exact, gives 1/2
 pow(a, -1, m)  # NOTE: modular inverse
@@ -692,20 +725,9 @@ solves CSES's Distinct Colors (the number of distinct colors in each subtree).
 
 = Flows
 
-== Edmonds-Karp
-
-A short $O(V^3 E)$ max flow on an adjacency matrix, fine for small dense graphs
-(parallel edges just add up). After `max_flow`, `cap` holds residual capacities,
-so the flow on an edge is its original capacity minus `cap[u][v]`.
-
-The *minimum cut* consists of the vertices reachable from the source using only
-edges with positive residual capacity (`parent[u] >= 0`).
-
-#sourcefile(FLOW_COLOR, "flows/edmonds_karp.cpp", showrange: (3, INFI))
-
 == Dinic's Algorithm
 
-The default choice. `add_edge` returns an id for `flow_on`. Calling `max_flow`
+Max flow, fast in practice. `add_edge` returns an id for `flow_on`. Calling `max_flow`
 again after adding more edges returns the _additional_ flow. To compute a flow from
 scratch (e.g., to a new sink), build a fresh `Dinic`. After `max_flow`,
 `min_cut()` lists the ids of the edges `u -> v` in a minimum cut, and
@@ -999,19 +1021,29 @@ $<= x$ within a range. For strictly less, use `lower_bound` in `cnt`.
 
 == Li Chao Tree
 
-Stores a collection of lines. Given an x coordinate, returns the minimum y coordinate on any of the lines. In this sense, it maintains the convex hull of the lines.
-
-#sourcefile(SEGMENT_TREE_COLOR, "segment_tree/li_chao_tree.cpp", showrange: (9, 90))
-
-=== Li Chao Tree With Segments
-
-Same idea, but a line can be added on a range `[lo, hi]` only. Leave out `lo` and
+Stores lines `y = m x + b` and answers "min `y` at this `x`" (the lower envelope
+of the lines). A line can be added on a range `[lo, hi]` only. Leave out `lo` and
 `hi` for a whole line. All query points must be known in advance and passed in
-as `xs`. Each node keeps the line that wins at its middle. The other line can
-only win on one side, so it goes down that side.
+as `xs`. If they are not, but the range is small, pass every integer in it. Each
+node keeps the line that wins at its middle. The other line can only win on one
+side, so it goes down that side.
 
 To get the max, add `{-m, -b}` and negate the answer. Don't flip the
 comparisons, it is easy to miss one. Make sure `m * x + b` fits in `ll`.
+
+Typical use (convex hull trick): `dp[i] = min` over `j < i` of
+`dp[j] + (h[j] - h[i])^2 + C`. Expand the square: the part that depends on `j`
+is a line in `h[i]`.
+```cpp
+V<ll> xs = h, dp(n);
+O(xs);
+LiChao lc(xs);
+lc.add(-2 * h[0], h[0] * h[0]);
+F(i, 1, n) {
+  dp[i] = C + h[i] * h[i] + lc.query(h[i]);
+  lc.add(-2 * h[i], h[i] * h[i] + dp[i]);
+}
+```
 
 #sourcefile(SEGMENT_TREE_COLOR, "segment_tree/li_chao_segments.cpp", showrange: (3, INFI))
 
@@ -1147,13 +1179,15 @@ for (auto [a, m] : eqs) { // NOTE: eqs = list of {a, m}
 
 #sourcefile(MATH_COLOR, "math/crt.cpp", showrange: (3, INFI))
 
-== `Mint`
+== Modular Arithmetic
 
-Constructing from any `ll` (including negatives) normalizes it. Requires
-`MOD` $< 2^(31)$ for `*` to not overflow (use `__int128` otherwise), and a prime
-`MOD` for `/` and `inv`.
+Keep every value in $[0, "MOD")$. Take `% MOD` after every `+` and `*`. Two
+values below $10^9$ multiply safely in `ll`, three do not, so write
+`a * b % MOD * c % MOD`. `madd(x, y)` does `x += y` and also works when `y` is
+negative (subtraction). To divide by `b`, multiply by `mpow(b, MOD - 2)` (needs
+a prime `MOD`). If `MOD` $>= 2^(31)$, cast products to `__int128`.
 
-#sourcefile(MATH_COLOR, "math/mint.cpp", showrange: (3, INFI))
+#sourcefile(MATH_COLOR, "math/mod.cpp", showrange: (3, INFI))
 
 === Binomials
 
@@ -1199,19 +1233,19 @@ convolution of $(-1)^i / i!$ and $i^n / i!$ (use `MOD = 998244353`).
 - _1st kind_ (permutations of `n` with exactly `k` cycles):
   $c(n, k) = c(n - 1, k - 1) + (n - 1) c(n - 1, k)$.
 ```cpp
-V<V<Mint>> st(n + 1, V<Mint>(n + 1)); // NOTE: st[i][j] = S(i, j)
+V<V<ll>> st(n + 1, V<ll>(n + 1)); // NOTE: st[i][j] = S(i, j)
 st[0][0] = 1;
 F(i, 1, n + 1) F(j, 1, i + 1) {
-  st[i][j] = st[i - 1][j - 1] + j * st[i - 1][j];
+  st[i][j] = (st[i - 1][j - 1] + j * st[i - 1][j]) % MOD;
 }
 // NOTE: one S(n, k) in O(k log n), c must have size >= k
-Mint stirling(ll n, int k, Comb &c) {
-  Mint res = 0;
+ll stirling(ll n, int k, Comb &c) {
+  ll res = 0;
   G(i, 0, k) {
-    Mint term = c.nCk(k, i) * Mint(k - i).pow(n);
-    res += i % 2 ? -term : term;
+    ll term = c.nCk(k, i) * mpow(k - i, n) % MOD;
+    madd(res, i % 2 ? -term : term);
   }
-  return res * c.inv_fact[k];
+  return res * c.inv_fact[k] % MOD;
 }
 ```
 
@@ -1265,9 +1299,9 @@ $p$ and $q$. It is computed as $p q - p - q$.
 == Matrix
 
 Linear recurrences of order $k$ can be computed in $O(k^3 log n)$ with `mat_pow`,
-e.g., Fibonacci: `mat_pow(Mat<Mint>{ { 1, 1 }, { 1, 0 } }, n)[0][1]`. For
-$(min, +)$ products (shortest walks with exactly $n$ edges), replace `+=` and `*`
-in `operator*` and the identity in `mat_pow`.
+e.g., Fibonacci: `mat_pow(Mat{ { 1, 1 }, { 1, 0 } }, n)[0][1]`. For
+$(min, +)$ products (shortest walks with exactly $n$ edges), replace `madd` and
+`*` in `operator*` and the identity in `mat_pow`.
 
 #sourcefile(MATH_COLOR, "math/matrix.cpp", showrange: (3, INFI))
 
@@ -1312,7 +1346,7 @@ Useful for dealing with systems of equations. Operations are assumed to be done 
 
 Denoted as $mu(n)$, $mu: bb(N) arrow {-1, 0, 1}$. It is defined as $0$ if $n$ is not squarefree, $1$ if it is squarefree and has an even number of prime divisors, and $-1$ if it is squarefree with an odd number of prime divisors.
 
-#sourcefile(MATH_COLOR, "math/mobius-sieve.cpp", showrange: (8, 44))
+#sourcefile(MATH_COLOR, "math/mobius-sieve.cpp", showrange: (8, 37))
 
 === Mobius Inversion
 
@@ -1332,7 +1366,7 @@ $ f(n) = sum_(v in chevron.l n chevron.r) h(v) (G(floor(n / v)) - G(floor(n / (v
 
 In general, it is possible to compute $f(n) = sum_(1 <= x <= n) g(x) h(floor(n / x^k))$ in $O(n^(1 / (k + 1)))$ time, assuming $G(x)$ can be computed in $O(1)$. This is because the set $chevron.l n chevron.r_k = {floor(n / x^k) | x in [1, n] inter bb(Z)}$ has $O(n^(1 / (k + 1)))$ elements.
 
-#sourcefile(MATH_COLOR, "math/hypertech-normal.cpp", showrange: (10, 30))
+#sourcefile(MATH_COLOR, "math/hypertech-normal.cpp", showrange: (10, 26))
 
 === Hyperbola Technique: Inverse Form
 
@@ -1369,7 +1403,7 @@ $ h(n) = sum_(1 <= x <= n) mu(x) f(n / x) arrow.l.r f(n) = sum_(v in chevron.l n
 
 Implementation is shown below:
 
-#sourcefile(MATH_COLOR, "math/hypertech-inverse.cpp", showrange: (14, 66))
+#sourcefile(MATH_COLOR, "math/hypertech-inverse.cpp", showrange: (14, 56))
 
 == Geometry
 
@@ -1454,7 +1488,7 @@ $ "Pick's Theorem: " A = I + B / 2 - 1 $
 
 In the future, try adding line/line intersections, line/circle intersections, subspace intersections, and the like.
 
-#sourcefile(MATH_COLOR, "math/geometry_tools.cpp", showrange: (36, 202))
+#sourcefile(MATH_COLOR, "math/geometry_tools.cpp", showrange: (36, 168))
 
 = Strings
 
@@ -1490,6 +1524,29 @@ pattern `p` in `s`, run it on `p + '#' + s` and look for `z[i] >= |p|`.
 
 #sourcefile(STRING_COLOR, "strings/z_function.cpp", showrange: (3, INFI))
 
+== Prefix Function (KMP)
+
+- _Find `t` in `s`:_ run it on `t + '#' + s`. Each `i` with `p[i] == |t|` is a
+  match starting at `i - 2|t|` in `s`.
+- _Smallest period:_ `k = n - p[n - 1]`. If `n % k == 0`, `s` is its first `k`
+  characters repeated. Otherwise no shorter block repeats to give `s`.
+- _As an automaton (DP):_ the state is how much of `t` is matched so far. On a
+  new character `c`, fall back with `j = p[j - 1]` while `j > 0` and
+  `t[j] != c`, then `j++` if `t[j] == c`. E.g., to count strings of length `n`
+  that avoid `t`, do DP over (length, `j`) and never let `j` reach `|t|`.
+
+#sourcefile(STRING_COLOR, "strings/kmp.cpp", showrange: (3, INFI))
+
+== Minimal Rotation
+
+A rotation moves some characters from the front to the back: the rotations of
+`bca` are `bca`, `cab` and `abc`. The minimal rotation is the smallest one
+(`abc`). It is `s.substr(i) + s.substr(0, i)` with `i = min_rotation(s)`. Use it
+to check if two cyclic strings (necklaces) are the same up to rotation: compare
+their minimal rotations.
+
+#sourcefile(STRING_COLOR, "strings/min_rotation.cpp", showrange: (3, INFI))
+
 == Trie
 
 `prefix_cnt` counts the inserted words passing through a node; summing it along
@@ -1504,20 +1561,286 @@ the maximum XOR of a subarray via prefix XORs.
 
 == Suffix Array
 
-A _suffix array_ contains the _starting indexes_ of all suffixes of a given
-string, in sorted order; built in $O(n log n)$. `lcp` (Kasai) gives the longest
-common prefix of adjacent suffixes. For two arbitrary suffixes `i != j`, their LCP
-is the minimum of `lcp` over `[min(rank[i], rank[j]), max(rank[i], rank[j]) - 1]`
-(use a `SparseTable`). The number of distinct substrings is
-$n(n + 1) / 2 - sum "lcp"$.
+Sort all suffixes of `s`. `sa` lists their start positions in that order, and
+`lcp[i]` is how many characters the `i`-th and `(i+1)`-th suffixes share at the
+start. For `banana`: the sorted suffixes are `a`, `ana`, `anana`, `banana`, `na`,
+`nana`, so `sa = [5, 3, 1, 0, 4, 2]` and `lcp = [1, 3, 0, 0, 2]`. Every
+substring is the start of some suffix, so substring questions become questions
+about this sorted list. Built in $O(n log n)$.
+- _Occurrences of `t`:_ the suffixes starting with `t` form one block of `sa`
+  (`count`).
+- _LCP of any two suffixes:_ the min of `lcp` between their ranks (code below).
+  In `banana`, suffixes 1 (`anana`) and 3 (`ana`) have ranks 2 and 1, and
+  `lcp[1] = 3`, so they share 3 characters. For suffixes of two different
+  strings, build on `s + '#' + t`. Then `t[j..]` is suffix `|s| + 1 + j`.
+- _Distinct substrings:_ $n(n + 1) / 2 - sum "lcp"$.
+- _Longest repeated substring:_ the max of `lcp`.
+- _Longest common substring of `s` and `t`:_ build on `s + '#' + t`. The answer
+  is the max `lcp[i]` where one of `sa[i]`, `sa[i + 1]` is `< |s|` and the other
+  is not.
+- _k-th smallest distinct substring:_ go through `i` in order. Suffix `sa[i]`
+  adds the new substrings of lengths `lcp[i - 1] + 1` to `n - sa[i]` (take
+  `lcp[-1] = 0`). Subtract their count from `k` until `k` fits.
+
+```cpp
+SuffixArray sa(s);
+SparseTable<int> st(sa.lcp); // NOTE: op = min
+auto lcp = [&](int i, int j) -> int { // NOTE: suffixes i and j
+  if (i == j) return S(s) - i;
+  auto [l, r] = minmax(sa.rank[i], sa.rank[j]);
+  return st.query(l, r - 1);
+};
+// NOTE: compare s[a, a + len) with s[b, b + len) in O(1)
+auto cmp = [&](int a, int b, int len) -> int {
+  int k = lcp(a, b);
+  if (k >= len) return 0; // NOTE: equal
+  return s[a + k] < s[b + k] ? -1 : 1;
+};
+```
 
 #sourcefile(STRING_COLOR, "strings/suffix_array.cpp", showrange: (3, INFI))
 
+=== Rebuilding Strings
+
+`inverse_bwt` undoes the Burrows-Wheeler transform (sort all rotations, keep the
+last column). `from_suffix_array` builds a string with a given suffix array.
+
+#sourcefile(STRING_COLOR, "strings/inverse.cpp", showrange: (3, INFI))
+
 == Aho-Corasick Algorithm
 
-Matches many patterns against a text at once in $O(sum |p| dot 26 + |s|)$.
-`count(s) > 0` iff some pattern occurs in `s`. For per-pattern counts, add 1 to
-the node reached after each character of `s`, then push the totals up the
-suffix-`link` tree in reverse BFS order.
+Matches many patterns against a text at once in $O(sum |p| dot 26 + |s|)$. It is
+KMP for many patterns:
+- Put all patterns in a trie. Each node is a prefix of some pattern.
+- `link[u]` is the longest proper suffix of `u`'s string that is also a node
+  (like `p[i]` in KMP).
+- While reading the text, stay at the node for the longest suffix of the text so
+  far that is in the trie. If the next character has no trie edge, follow links
+  until one has. `build` precomputes this into `nxt`, so each step is $O(1)$.
+- `out[u]` = patterns ending exactly at `u`, plus `out[link[u]]` (shorter
+  patterns that end at the same place).
+
+Example with the patterns `he`, `she`, `his` and `hers`. `out[she] = 2`, since
+when `she` ends, `he` ends too.
+
+#image("strings/aho_corasick.pdf", width: 100%)
+
+```txt
+Reading "ushers":
+  u: root   s: s   h: sh   e: she (+2, she and he)
+  r: she has no r-edge, follow the link to he, then he -r-> her
+  s: hers (+1)                                    total = 3
+```
+
+Uses:
+- _Any pattern in `s`?_ `count(s) > 0`. Total matches: `count(s)`.
+- _Matches per pattern:_ mark the node reached after each character of `s`. A
+  match at `u` is also a match at every node on its link chain, so push the
+  marks up the links, deepest nodes first (reverse BFS order).
+```cpp
+V<int> end(k); // NOTE: end node of each pattern
+F(i, 0, k) end[i] = ac.insert(pats[i]);
+ac.build();
+V<ll> hits(S(ac.nxt));
+int u = 0;
+for (char ch : s) u = ac.nxt[u][ch - 'a'], hits[u]++;
+for (int v : ac.order | Vs::reverse) hits[ac.link[v]] += hits[v];
+// NOTE: pattern i occurs hits[end[i]] times in s
+```
+- _DP over the automaton:_ the state is the node. E.g., count strings of length
+  `n` that contain no pattern (never step into a node with `out > 0`). For huge
+  `n`, put the moves in a matrix and use `mat_pow`.
+```cpp
+int m = S(ac.nxt);
+V<ll> dp(m); // NOTE: dp[u] = #strings so far that end at node u
+dp[0] = 1;
+F(step, 0, n) {
+  V<ll> nd(m);
+  F(u, 0, m) if (!ac.out[u]) {
+    F(c, 0, 26) madd(nd[ac.nxt[u][c]], dp[u]);
+  }
+  dp = nd;
+}
+ll ans = 0;
+F(u, 0, m) if (!ac.out[u]) madd(ans, dp[u]);
+```
+- _Scores:_ if pattern `i` is worth `w[i]`, do `out[u] += w` instead of
+  `out[u]++` in `insert`. Then the same DP with `max` finds the best string.
+- _Other alphabets:_ change `26` and `'a'`.
 
 #sourcefile(STRING_COLOR, "strings/aho_corasick.cpp", showrange: (3, INFI))
+
+= Dynamic Programming
+
+== Classic Recurrences
+
+- _Longest common subsequence:_ `dp[i][j]` for the prefixes `s[0, i)` and
+  `t[0, j)`. If `s[i-1] == t[j-1]`, it is `dp[i-1][j-1] + 1`. Otherwise
+  `max(dp[i-1][j], dp[i][j-1])`.
+- _Edit distance:_ `dp[i][0] = i`, `dp[0][j] = j`, and `dp[i][j]` is the min of
+  `dp[i-1][j] + 1` (delete), `dp[i][j-1] + 1` (insert) and
+  `dp[i-1][j-1] + (s[i-1] != t[j-1])` (keep or replace).
+
+== Longest Increasing Subsequence
+
+`tail[k]` is the smallest value that an increasing subsequence of length `k + 1`
+can end with. A smaller end is always better, since more values can follow it.
+`tail` is sorted, so each `x` replaces the first entry `>= x`, or extends `tail`
+if there is none. Example, `3 1 4 1 5 9 2 6`: `tail` goes `[3]`, `[1]`, `[1 4]`,
+`[1 4]`, `[1 4 5]`, `[1 4 5 9]`, `[1 2 5 9]`, `[1 2 5 6]`, so the answer is 4.
+`tail` itself is not always a real subsequence; only its length is the answer.
+
+#sourcefile(DP_COLOR, "dp/lis.cpp", showrange: (3, INFI))
+
+== Knapsack
+
+- _Each item at most once:_ loop the capacity `c` downwards, so the item is not
+  used twice in one pass. _Unlimited copies:_ loop upwards.
+- _Item `i` up to `cnt[i]` times:_ split the copies into pieces of 1, 2, 4, ...
+  plus the rest, e.g. 13 = 1 + 2 + 4 + 6. Every amount from 0 to 13 is a sum of
+  some pieces, so a 0/1 knapsack over the pieces is enough. That is
+  $O(log "cnt")$ pieces per item instead of `cnt`.
+```cpp
+V<ll> dp(cap + 1); // NOTE: dp[c] = best value with weight <= c
+F(i, 0, n) {
+  for (ll left = cnt[i], t = 1; left > 0; left -= t, t *= 2) {
+    ll take = min(t, left); // NOTE: pieces 1, 2, 4, ..., rest
+    H(c, cap, take * w[i]) {
+      ckmx(dp[c], dp[c - take * w[i]] + take * v[i]);
+    }
+  }
+}
+```
+- _Which sums can a subset make?_ Use a `bitset`, about 64 times faster than a
+  `bool` array. The same splitting works for repeated values.
+```cpp
+bitset<100'001> can; // NOTE: can[s] = some subset sums to s
+can[0] = 1;
+for (ll x : a) can |= can << x;
+```
+
+== SOS DP (Sum Over Subsets)
+
+For every `mask`, `sub[mask]` is the sum of `a[s]` over all submasks `s` of
+`mask`. Trying every submask is $O(3^n)$. Instead, add one bit at a time: after
+bit `b` is handled, `sub[mask]` covers the submasks that differ from `mask` only
+in bits `0..b`. That is $O(n 2^n)$. `sup` does the same for supermasks.
+
+Example: for each `x`, count the array values `y` with `y & x == y` (`y` is a
+submask of `x`): set `a[y]` to the count of `y`, then read `sub[x]`. The values
+with `x & y == 0` are the submasks of `~x`. Use `-=` instead of `+=` to undo it
+(inclusion-exclusion), and `^=` for the xor over submasks.
+```cpp
+auto sub = a, sup = a; // NOTE: a has size 2^bits
+F(b, 0, bits) F(mask, 0, 1 << bits) {
+  if (Z(mask, b)) sub[mask] += sub[mask ^ 1 << b];
+  else sup[mask] += sup[mask | 1 << b];
+}
+```
+
+== Divide And Conquer Optimization
+
+Split an array into `k` non-empty parts and minimize the total cost of the parts.
+The plain DP is `dp[t][j] = min` over `p < j` of `dp[t-1][p] + cost(p, j)`,
+where the last part is `[p, j)`. That is $O(k n^2)$.
+
+Let `opt(j)` be the best `p` for `j`. Often the last cut never moves left as `j`
+grows: `opt(j) <= opt(j + 1)`. Then compute the middle `j` first. Every `j` to
+its left only needs `p <= opt(mid)`, and every `j` to its right only needs
+`p >= opt(mid)`. Each level of the recursion scans $O(n)$ values of `p`, so a
+layer is $O(n log n)$.
+
+It holds when long parts cost "more than their pieces", e.g. `cost` = (sum of
+the part)#super[2] with non-negative values, or the number of equal pairs inside
+the part. If unsure, compare with the plain DP on small random tests.
+
+Example (CSES Subarray Squares): `dnc_opt(n, k, cost)` with
+`cost = [&](int l, int r) { ll s = pre[r] - pre[l]; return s * s; }`.
+
+#sourcefile(DP_COLOR, "dp/dnc_opt.cpp", showrange: (3, INFI))
+
+== Knuth Optimization
+
+For interval DPs: `dp[l][r] = min` over `l <= k < r` of
+`dp[l][k] + dp[k+1][r] + cost(l, r)`. Example: merge `n` adjacent piles into
+one, where merging costs the total size of the merged range. Then
+`cost(l, r) = pre[r + 1] - pre[l]`. The plain DP is $O(n^3)$.
+
+Let `opt[l][r]` be the best `k`. If
+`opt[l][r - 1] <= opt[l][r] <= opt[l + 1][r]` (the best split moves right when
+the range moves right), only try `k` in that range. These ranges add up to
+$O(n)$ per length, so the total is $O(n^2)$. It holds for the piles example, and
+in general when `cost` is a sum over the range of non-negative values. If
+unsure, compare with the plain DP.
+
+#sourcefile(DP_COLOR, "dp/knuth.cpp", showrange: (3, INFI))
+
+== Building Permutations Block By Block
+
+To count permutations with a rule about neighbours, place the values
+`1, 2, ..., n` in increasing order. Keep what is placed as a set of _blocks_:
+pieces that will sit next to each other in the final answer, but whose order and
+gaps are not decided yet. A new value can:
+- start a new block on its own,
+- stick to one end of an existing block, or
+- glue two blocks together (it sits between them).
+At the end there must be exactly 1 block. Every value placed before is smaller,
+so a rule like "bigger than both neighbours" is easy to check at this moment.
+
+Example: count permutations of `1..n` where neighbours never differ by 1
+(`n = 5` gives 14). Value `i` must not touch `i - 1`. So track `e`, the number
+of free block ends that touch `i - 1`: 2 if it is alone, 1 if it is at an end, 0
+if it is inside. There are `2j` free ends in total. Blocks have no order, so
+gluing picks an ordered pair of blocks: `(j + 1) j` ways, minus the pairs that
+use an end next to `i - 1`.
+```cpp
+// NOTE: dp[j][e]: j blocks, e = free block ends touching i - 1
+V<array<ll, 3>> dp(n + 2);
+dp[0][0] = 1;
+G(i, 1, n) {
+  V<array<ll, 3>> nd(n + 2);
+  G(j, 1, n) F(e, 0, 3) {
+    ll all = dp[j - 1][0] + dp[j - 1][1] + dp[j - 1][2];
+    if (e == 0) madd(nd[j][2], all); // NOTE: i alone, new block
+    // NOTE: stick i to a free end not touching i - 1
+    madd(nd[j][1], dp[j][e] * (2 * j - e));
+    // NOTE: glue two blocks with i, ordered pair (A, i, B)
+    madd(nd[j][0], dp[j + 1][e] * ((j + 1) * j - e * j));
+  }
+  dp = nd;
+}
+ll ans = (dp[1][0] + dp[1][1] + dp[1][2]) % MOD;
+```
+
+== Open And Close Groups
+
+Split people into teams. A team's penalty is its max minus its min. Count the
+ways where the total penalty is at most `x`. Sort `a`. A team's max minus min
+is the sum of the gaps `a[i] - a[i - 1]` between its smallest and largest
+member. So go through the people in order, and keep `j` teams _open_ (started
+but not finished). Moving from `a[i - 1]` to `a[i]`, every open team pays
+`a[i] - a[i - 1]`. Now no team needs to remember its min. Person `i` can:
+- be a team alone, or join an open team that stays open (`j + 1` ways),
+- join an open team and close it (`j` ways), or
+- open a new team.
+The answer is the count with 0 open teams at the end.
+```cpp
+// NOTE: dp[j][p]: j open teams, penalty so far p (a is sorted)
+V<V<ll>> dp(n + 1, V<ll>(x + 1));
+dp[0][0] = 1;
+F(i, 0, n) {
+  V<V<ll>> nd(n + 1, V<ll>(x + 1));
+  ll gap = i ? a[i] - a[i - 1] : 0;
+  F(j, 0, n) F(p, 0, x + 1) {
+    ll q = p + j * gap; // NOTE: every open team pays the gap
+    if (q > x) continue;
+    ll w = dp[j][p];
+    madd(nd[j][q], w * (j + 1));      // NOTE: alone, or join one
+    if (j) madd(nd[j - 1][q], w * j); // NOTE: join one and close
+    madd(nd[j + 1][q], w);            // NOTE: open a new team
+  }
+  dp = nd;
+}
+ll ans = 0;
+for (ll w : dp[0]) madd(ans, w);
+```

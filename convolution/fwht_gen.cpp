@@ -8,7 +8,6 @@ void fwht_gen(vector<ll>& P, const vector<vector<ll>>& kmat, ll md, bool inverse
       for (ll j = 0; j < len; j++) {
         ll u = P[i + j];
         ll v = P[i + len + j];
-
         if (!inverse) {
           P[i + j] = (kmat[0ll][0ll] * u + kmat[0ll][1ll] * v) % md;
           P[i + len + j] = (kmat[1ll][0ll] * u + kmat[1ll][1ll] * v) % md;
@@ -19,11 +18,9 @@ void fwht_gen(vector<ll>& P, const vector<vector<ll>>& kmat, ll md, bool inverse
       }
     }
   }
-
   if(inverse) {
     ll detinv = minv((((kmat[0ll][0ll] * kmat[1ll][1ll] - kmat[0ll][1ll] * kmat[1ll][0ll]) % md) + md) % md, md);
     ll multinv = fpw(detinv, nloops, md);
-
     for(ll& v : P) {
       v *= multinv;
       v %= md;

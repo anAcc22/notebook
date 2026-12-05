@@ -1,25 +1,20 @@
 #include <bits/stdc++.h>
-
 using namespace std;
-
 #define P push_back
 #define I insert
 #define X extract
 #define L lower_bound
 #define U upper_bound
 #define C count
-
 template <typename T = long long>
 using V  = vector<T>;
 using ll = long long;
 using ul = unsigned long long;
 using ii = array<ll, 2>;
-
 auto ckmn(auto &x, auto y) { return y < x ? x = y, true : false; };
 auto ckmx(auto &x, auto y) { return y > x ? x = y, true : false; };
 auto lso(integral auto n) { return n & (-n); };
 auto pop(integral auto n) { return popcount((ul)n); };
-
 #define W(x, y) ((x & y) == y)
 #define N(i, n) " \n"[i == n]
 #define Z(x, i) (x >> i & 1)
@@ -32,13 +27,10 @@ auto pop(integral auto n) { return popcount((ul)n); };
 #define E(a) (a).end()
 #define T(a) prev(E(a))
 #define O(a) sort(A(a)), a.erase(unique(A(a)), E(a))
-
 namespace R  = std::ranges;
 namespace Vs = std::views;
-
 constexpr int oo = 0x3f3f3f3f;
 constexpr ll OO  = 0x3f3f3f3f3f3f3f3f;
-
 mt19937_64
     gen(chrono::steady_clock::now().time_since_epoch().count());
 

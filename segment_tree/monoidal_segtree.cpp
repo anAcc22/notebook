@@ -69,7 +69,6 @@ struct Tree {
         _upd(1ll, 0ll, n - 1ll, qi, nv);
     }
 };
-
 /*
 This is the Monoid, the state of the segment tree
 Define as many attributes as you want in the constructor
