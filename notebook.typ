@@ -1262,8 +1262,9 @@ ll stirling(ll n, int k, Comb &c) {
   return res * c.inv_fact[k] % MOD;
 }
 ```
+== Number Theory
 
-== Sieve of Eratosthenes
+=== Sieve of Eratosthenes
 
 A linear sieve: every composite is crossed out once, by its smallest prime factor.
 It also factorizes any `x <= n` in $O(log x)$. Memory is `4n` bytes for `spf`,
@@ -1283,12 +1284,18 @@ We can also compute it using a modified `sieve`.
 
 #sourcefile(MATH_COLOR, "math/sieve_euler_totient.cpp", showrange: (3, INFI))
 
-== Fast Factorization
+=== Fast Factorization
 
 Pollard's rho with Miller-Rabin; runs in about $cal(O)(n^(1 / 4))$ time, to be
 used sparingly. `is_prime` is also usable on its own.
 
 #sourcefile(MATH_COLOR, "math/fast_factor.cpp", showrange: (3, INFI))
+
+=== Circular Diophantine
+
+Finds one nonnegative integer solution for $x^2 + y^2 = n$ in $O(n^(1/4))$. Runs fast for $n <= 10^18$.
+
+#sourcefile(MATH_COLOR, "math/circle_diophantine.cpp", showrange: (3, INFI))
 
 == Frobenius Number
 
