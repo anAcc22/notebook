@@ -427,17 +427,9 @@ Time complexities are $O(n log n)$ unless stated otherwise
 
 #sourcefile(CONVOLUTION_COLOR, "convolution/ntt.cpp", showrange: (3, INFI))
 
-== FWHT (AND)
+== FWHT (AND, OR, XOR)
 
-#sourcefile(CONVOLUTION_COLOR, "convolution/and.cpp", showrange: (3, INFI))
-
-== FWHT (OR)
-
-#sourcefile(CONVOLUTION_COLOR, "convolution/or.cpp", showrange: (3, INFI))
-
-== FWHT (XOR)
-
-#sourcefile(CONVOLUTION_COLOR, "convolution/xor.cpp", showrange: (3, INFI))
+#sourcefile(CONVOLUTION_COLOR, "convolution/bitwise.cpp", showrange: (3, INFI))
 
 == FWHT (General; Slow)
 
@@ -504,7 +496,7 @@ May be helpful for matrix multiplication problems.
 
 == Linear Algebra
 
-Useful for dealing with systems of equations. Operations are assumed to be done in modulo $p$. Formally, operands are elements of $M_(i times j) (bb(Z) slash p bb(Z))$.
+Useful for dealing with systems of equations. Operations are assumed to be done in modulo $p$. Formally, operands are elements of $M_(i times j) (bb(Z) slash p bb(Z))$. Set $p = 2$ for XOR.
 
 #sourcefile(MATH_COLOR, "math/matrix-tools.cpp", showrange: (3, INFI))
 
@@ -607,6 +599,12 @@ $ "Pick's Theorem: " A = I + B / 2 - 1 $
 In the future, try adding line/line intersections, line/circle intersections, subspace intersections, and the like.
 
 #sourcefile(MATH_COLOR, "math/geometry_tools.cpp", showrange: (36, 202))
+
+=== Minimum Enclosing Circle
+
+Expected $O(n)$ time.
+
+#sourcefile(MATH_COLOR, "geometry/minimum_enclosing_circle.cpp", showrange: (3, INFI))
 
 = Strings
 

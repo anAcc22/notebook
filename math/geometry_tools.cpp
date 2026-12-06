@@ -64,6 +64,10 @@ struct Vec2 {
     T norm() const {
         return x*x + y*y;
     }
+
+    long double dist() const {
+      return sqrt(norm());
+    }
 };
 template <typename T>
 using Line = Vec2<T>;

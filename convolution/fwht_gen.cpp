@@ -6,31 +6,16 @@ void fwht_gen(vector<ll>& P, const vector<vector<ll>>& kmat, ll md, bool inverse
     nloops++;
     for (ll i = 0; i < P.size(); i += (len << 1ll)) {
       for (ll j = 0; j < len; j++) {
-        ll u = P[i + j];
-        ll v = P[i + len + j];
-
-        if (!inverse) {
-          P[i + j] = (kmat[0ll][0ll] * u + kmat[0ll][1ll] * v) % md;
-          P[i + len + j] = (kmat[1ll][0ll] * u + kmat[1ll][1ll] * v) % md;
-        } else {
-          P[i + j] = (kmat[1ll][1ll] * u - kmat[0ll][1ll] * v) % md;
-          P[i + len + j] = (- kmat[1ll][0ll]* u + kmat[0ll][0ll] * v) % md;
-        }
+        ll &u = P[i + j], &v = P[i + len + j];
+        tie(u, v) = (!inverse ? 
+          pair<ll, ll>((kmat[0ll][0ll] * u + kmat[0ll][1ll] * v) % md, (kmat[1ll][0ll] * u + kmat[1ll][1ll] * v) % md) :
+          pair<ll, ll>((kmat[1ll][1ll] * u - kmat[0ll][1ll] * v) % md, (- kmat[1ll][0ll]* u + kmat[0ll][0ll] * v) % md));
       }
     }
   }
-
   if(inverse) {
-    ll detinv = minv((((kmat[0ll][0ll] * kmat[1ll][1ll] - kmat[0ll][1ll] * kmat[1ll][0ll]) % md) + md) % md, md);
-    ll multinv = fpw(detinv, nloops, md);
-
-    for(ll& v : P) {
-      v *= multinv;
-      v %= md;
-    }
+    ll multinv = fpw(minv(kmat[0ll][0ll] * kmat[1ll][1ll] - kmat[0ll][1ll] * kmat[1ll][0ll], md), nloops, md);
+    for(ll& v : P) v = (v * multinv) % md;
   }
-  for(ll& v : P) {
-    v += md;
-    v %= md;
-  }
+  for(ll& v : P) v = (v + md) % md;
 }
