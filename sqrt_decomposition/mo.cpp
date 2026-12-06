@@ -1,33 +1,25 @@
 #include "../templates/base_template.hpp"
 
-int block, q;
-V ans;
-
-// WARN: assumes zero-indexed queries
-struct Query {
-  int i, l, r;
-  Query(int i, int l, int r)
-      : i(i)
-      , l(l)
-      , r(r) {}
-  friend bool operator<(const Query &qa, const Query &qb) {
-    if (qa.l / block == qb.l / block) return qa.r < qb.r;
-    return qa.l < qb.l;
-  }
-};
-V<Query> queries;
-
-void solve() {
-  auto ins = [&](int i) {};
-  auto del = [&](int i) {};
-
-  int cl = 0, cr = -1, cur = 0;
-
-  for (auto [i, l, r] : queries) {
-    while (cl > l) ins(--cl);
-    while (cr < r) ins(++cr);
+// NOTE: inclusive queries {l, r}; add(i)/del(i) move index i
+//       in/out of the window, get() returns the window's answer
+V<ll> mo(const V<ii> &queries, auto add, auto del, auto get,
+         int block = 450) {
+  V<int> order(S(queries));
+  R::iota(order, 0);
+  R::sort(order, {}, [&](int i) {
+    auto [l, r] = queries[i];
+    ll b = l / block;
+    return pair{ b, b & 1 ? -r : r };
+  });
+  V<ll> ans(S(queries));
+  int cl = 0, cr = -1;
+  for (int i : order) {
+    auto [l, r] = queries[i];
+    while (cl > l) add(--cl);
+    while (cr < r) add(++cr);
     while (cl < l) del(cl++);
     while (cr > r) del(cr--);
-    ans[i] = cur;
+    ans[i] = get();
   }
+  return ans;
 }

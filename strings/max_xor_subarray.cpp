@@ -1,38 +1,35 @@
 #include "../templates/base_template.hpp"
 
-class Trie {
-  int max_length;
-  int node_cnt;
-  vector<int> stop;
-  vector<vector<int>> trie;
-
-public:
-  Trie(int max_length)
-      : max_length(max_length)
-      , node_cnt(0)
-      , stop(max_length + 1, false)
-      , trie(max_length, vector<int>(2)) {}
-  void insert(int word) {
-    int node = 0;
-    for (int i = 30; i >= 0; i--) {
-      int b = (word >> i) & 1;
-      if (!trie[node][b]) trie[node][b] = ++node_cnt;
-      node = trie[node][b];
+struct XorTrie {
+  static constexpr int BITS = 30; // WARN: values must be < 2^BITS
+  V<array<int, 2>> nxt = V<array<int, 2>>(1); // NOTE: 0 = no child
+  void insert(ll x) {
+    int u = 0;
+    H(b, BITS - 1, 0) {
+      int c = Z(x, b);
+      if (!nxt[u][c]) nxt[u][c] = S(nxt), nxt.P({});
+      u = nxt[u][c];
     }
-    stop[node] = true;
   }
-  int find(int word) {
-    int node = 0, s = 0;
-    for (int i = 30; i >= 0; i--) {
-      int b = (word >> i) & 1;
-      if (trie[node][b ^ 1]) {
-        if (b ^ 1) s |= (1 << i);
-        node = trie[node][b ^ 1];
-      } else {
-        if (b) s |= (1 << i);
-        node = trie[node][b];
-      }
+  ll max_xor(ll x) { // NOTE: max of x ^ y over inserted y
+    ll res = 0;
+    int u = 0;
+    H(b, BITS - 1, 0) {
+      int c = Z(x, b);
+      if (nxt[u][!c]) res |= 1LL << b, u = nxt[u][!c];
+      else u = nxt[u][c];
     }
-    return s;
+    return res;
   }
 };
+// NOTE: over non-empty subarrays, via prefix XORs
+ll max_xor_subarray(const V<ll> &a) {
+  XorTrie trie;
+  trie.insert(0);
+  ll prefix = 0, best = 0;
+  for (ll x : a) {
+    prefix ^= x, ckmx(best, trie.max_xor(prefix));
+    trie.insert(prefix);
+  }
+  return best;
+}

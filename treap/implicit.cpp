@@ -1,130 +1,75 @@
 #include "../templates/base_template.hpp"
 
-int tc = 1;
-
-mt19937_64 gen(chrono::steady_clock::now().time_since_epoch().count());
-uniform_int_distribution dist(0, oo);
-
-struct Node {
-  string val;
-  int pri, sze;
-  Node *lp, *rp;
-  Node(string val)
-      : val(val)
-      , pri(dist(gen))
-      , sze(1)
-      , lp(nullptr)
-      , rp(nullptr) {}
+struct Node { // NOTE: rmb to tweak the aggregates and the lazy tags
+  ll val, sum, mn, add = 0;
+  bool flip = false;
+  ul pri = gen();
+  int size = 1;
+  Node *l = nullptr, *r = nullptr;
+  Node(ll val) : val(val), sum(val), mn(val) {}
 };
-
-int size(Node *root) { return root ? root->sze : 0; }
-
-void split(Node *root, Node *&lt, Node *&rt, int idx) {
-  if (!root) {
-    lt = rt = nullptr;
-    return;
-  }
-  if (size(root->lp) + 1 <= idx) {
-    split(root->rp, root->rp, rt, idx - (size(root->lp) + 1));
-    lt = root;
-  } else {
-    split(root->lp, lt, root->lp, idx);
-    rt = root;
-  }
-  root->sze = 1 + size(root->lp) + size(root->rp);
+int size(Node *t) { return t ? t->size : 0; }
+ll sum(Node *t) { return t ? t->sum : 0; }
+ll mn(Node *t) { return t ? t->mn : OO; }
+// NOTE: applies a lazy tag to the whole subtree
+void apply(Node *t, ll add, bool flip) {
+  if (!t) return;
+  t->val += add, t->mn += add, t->add += add;
+  t->sum += add * t->size;
+  if (flip) swap(t->l, t->r), t->flip ^= 1;
 }
-
-void merge(Node *&root, Node *lt, Node *rt) {
-  if (!lt || !rt) {
-    root = lt ? lt : rt;
-    return;
+void push(Node *t) {
+  apply(t->l, t->add, t->flip), apply(t->r, t->add, t->flip);
+  t->add = 0, t->flip = false;
+}
+void pull(Node *t) {
+  t->size = 1 + size(t->l) + size(t->r);
+  t->sum = t->val + sum(t->l) + sum(t->r);
+  t->mn = min({ t->val, mn(t->l), mn(t->r) });
+}
+// NOTE: the first k elements go to the left part
+pair<Node *, Node *> split(Node *t, int k) {
+  if (!t) return {};
+  push(t);
+  if (size(t->l) < k) {
+    auto [a, b] = split(t->r, k - size(t->l) - 1);
+    t->r = a, pull(t);
+    return { t, b };
   }
-  if (lt->pri > rt->pri) {
-    merge(lt->rp, lt->rp, rt);
-    root = lt;
-  } else {
-    merge(rt->lp, lt, rt->lp);
-    root = rt;
-  }
-  root->sze = 1 + size(root->lp) + size(root->rp);
+  auto [a, b] = split(t->l, k);
+  t->l = b, pull(t);
+  return { a, t };
 }
-
-void concat(Node *root, vector<string> &ans) {
-  if (!root) return;
-  concat(root->lp, ans);
-  ans.push_back(root->val);
-  concat(root->rp, ans);
+Node *merge(Node *a, Node *b) {
+  if (!a || !b) return a ? a : b;
+  if (a->pri > b->pri)
+    return push(a), a->r = merge(a->r, b), pull(a), a;
+  return push(b), b->l = merge(a, b->l), pull(b), b;
 }
-
-void clean(Node *root) {
-  if (!root) return;
-  clean(root->lp);
-  clean(root->rp);
-  delete root;
+// NOTE: the new element ends up at index `pos`
+Node *insert(Node *t, int pos, ll val) {
+  auto [a, b] = split(t, pos);
+  return merge(merge(a, new Node(val)), b);
 }
-
-int n, q, find_idx = -1;
-
-void find(Node *root, string &s, int offset) {
-  if (!root) return;
-
-  if (root->val == s) {
-    int cur = offset;
-
-    if (root->lp) cur += root->lp->sze;
-    find_idx = cur;
-
-    return;
-  }
-
-  int inc = 1;
-  if (root->lp) inc += root->lp->sze;
-
-  find(root->lp, s, offset);
-  find(root->rp, s, offset + inc);
+Node *erase(Node *t, int pos) {
+  auto [a, bc] = split(t, pos);
+  return merge(a, split(bc, 1).second);
 }
-
-void solve_t() {
-  cin >> n >> q;
-
-  vector<string> a(n);
-
-  F(i, 0, n) cin >> a[i];
-
-  Node *root = new Node(a[0]);
-
-  auto insert = [&](int i, string s) -> void {
-    Node *lp, *rp;
-    split(root, lp, rp, i);
-    Node *n_node = new Node(s);
-    merge(lp, lp, n_node);
-    merge(lp, lp, rp);
-    root = lp;
-  };
-
-  auto erase = [&](int i) -> void {
-    Node *lp, *rp, *n_lp, *n_rp;
-
-    split(root, lp, rp, i);
-    split(rp, n_lp, n_rp, 1);
-
-    V<string> ans;
-
-    merge(lp, lp, n_rp);
-    root = lp;
-  };
-
-  clean(root);
+// NOTE: calls f on the treap holding indices [l, r]
+Node *on_range(Node *t, int l, int r, auto f) {
+  auto [a, bc] = split(t, l);
+  auto [b, c] = split(bc, r - l + 1);
+  f(b);
+  return merge(merge(a, b), c);
 }
-
-int main() {
-  cin.tie(nullptr)->sync_with_stdio(false);
-
-  // cin >> tc; // WARN: comment out (?)
-
-  while (tc--) {
-    solve_t();
-  }
-
-  return 0;
+void inorder(Node *t, auto &out) {
+  if (!t) return;
+  push(t), inorder(t->l, out), out.P(t->val), inorder(t->r, out);
+}
+// NOTE: index of the leftmost minimum in t (t must be non-empty)
+int first_min(Node *t) {
+  push(t); // NOTE: settle pending flips before choosing a side
+  if (mn(t->l) == t->mn) return first_min(t->l);
+  if (t->val == t->mn) return size(t->l);
+  return size(t->l) + 1 + first_min(t->r);
 }

@@ -1,31 +1,20 @@
 #include "../templates/base_template.hpp"
 
-class Manacher {
-  deque<int> p;
-  deque<int> manacher_odd(string s) {
-    int n = ssize(s);
-    s     = '{' + s + '}';
-    deque<int> p(n + 2);
-    int l = 1, r = 1;
-    for (int i = 1; i <= n; i++) {
-      p[i] = max(0, min(r - i, p[l + (r - i)]));
-      while (s[i - p[i]] == s[i + p[i]]) p[i]++;
-      if (i + p[i] > r) l = i - p[i], r = i + p[i];
-    }
-    p.pop_front(), p.pop_back();
-    return p;
+// NOTE: len[c] = length of the longest palindrome with center c:
+//       even c -> at s[c / 2], odd c -> between s[c / 2] and the
+//       next char; s[l..r] is a palindrome iff len[l + r] > r - l
+V<int> manacher(const string &s) {
+  if (s.empty()) return {};
+  string t = "#";
+  for (char c : s) t += c, t += '#';
+  int m = S(t);
+  V<int> rad(m); // NOTE: t[i - rad[i], i + rad[i]] is a palindrome
+  for (int i = 0, l = 0, r = 0; i < m; i++) {
+    int &k = rad[i];
+    if (i < r) k = min(r - i, rad[l + r - i]);
+    while (i > k && i + k + 1 < m && t[i - k - 1] == t[i + k + 1])
+      k++;
+    if (i + k > r) l = i - k, r = i + k;
   }
-
-public:
-  Manacher(const string &s) {
-    string t(1, '|');
-    for (auto &c : s) t += c, t += '|';
-    auto ans = manacher_odd(t);
-    ans.pop_front(), ans.pop_back();
-    p = ans;
-  }
-  int get_len(int i, bool is_odd) {
-    // NOTE: center palindrome at `i` and `i+1` if `is_odd` is false
-    return is_odd ? 2 * (p[2 * i] / 2 - 1) + 1 : p[2 * i + 1] - 1;
-  }
-};
+  return V<int>(B(rad) + 1, E(rad) - 1);
+}

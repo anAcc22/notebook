@@ -1,28 +1,21 @@
 #include "../templates/base_template.hpp"
 
-template <typename T>
-class CartesianTree {
-  struct Node {
-    int p, l, r;
-    Node(int p = 0, int l = 0, int r = 0)
-        : p(p)
-        , l(l)
-        , r(r) {}
-  };
-
-public:
-  int root;
-  deque<Node> tree;
-  CartesianTree(const vector<T> &a)
-      : tree(S(a)) {
-    for (int i = 1; i <= S(a) - 1; i++) { // WARN: `a` is one-indexed
-      tree[i].p = i - 1;
-      while (a[i] < a[tree[i].p]) tree[i].p = tree[tree[i].p].p;
-      tree[i].l         = tree[tree[i].p].r;
-      tree[tree[i].l].p = i;
-      tree[tree[i].p].r = i;
+// NOTE: 0-indexed, minimum at the root (ties: leftmost is higher)
+//       left/right/parent are -1 if absent, O(n)
+struct CartesianTree {
+  int root = -1;
+  V<int> left, right, parent;
+  CartesianTree(const auto &a)
+      : left(S(a), -1), right(S(a), -1), parent(S(a), -1) {
+    V<int> stk;
+    F(i, 0, S(a)) {
+      int last = -1;
+      while (S(stk) && a[stk.back()] > a[i])
+        last = stk.back(), stk.pop_back();
+      if (last != -1) left[i] = last, parent[last] = i;
+      if (S(stk)) right[stk.back()] = i, parent[i] = stk.back();
+      stk.P(i);
     }
-    for (int i = 1; i <= S(a) - 1; i++)
-      if (tree[i].p == 0) root = i;
+    if (S(stk)) root = stk[0];
   }
 };

@@ -6,16 +6,13 @@ void fwht_inplace(vector<ll>& P, ll md, bool inverse) {
       for (ll j = 0; j < len; j++) {
         ll u = P[i + j];
         ll v = P[i + len + j];
-
         P[i + j] = (u + v >= md ? u + v - md : u + v);
         P[i + len + j] = (u - v < 0ll ? u - v + md : u - v);
       }
     }
   }
-
   if(inverse) {
     ll ninv = minv(P.size(), md);
-
     for(ll& v : P) v = (v * ninv) % md;
   }
 }

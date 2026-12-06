@@ -1,16 +1,20 @@
 Language: Cpp
 IndentWidth: 2
+ColumnLimit: 68 # NOTE: widest line that fits a printed column
 Cpp11BracedListStyle: false
 PointerAlignment: Right
 BreakBeforeBinaryOperators: true
 AllowShortLoopsOnASingleLine: true
+AllowShortBlocksOnASingleLine: Always
+AllowShortLambdasOnASingleLine: All
 AlwaysBreakTemplateDeclarations: true
-BreakConstructorInitializers: BeforeComma
-PackConstructorInitializers: Never
+BreakConstructorInitializers: BeforeColon
+PackConstructorInitializers: BinPack
 AllowShortFunctionsOnASingleLine: All
 AllowShortIfStatementsOnASingleLine: AllIfsAndElse
-AlignConsecutiveAssignments: true
+AlignConsecutiveAssignments: false
 AlignTrailingComments: Always
 SortIncludes: false
-AlignAfterOpenBracket: AlwaysBreak
-BinPackArguments: false
+AlignAfterOpenBracket: Align
+BinPackArguments: true
+BinPackParameters: true

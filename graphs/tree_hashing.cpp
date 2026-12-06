@@ -1,113 +1,36 @@
 #include "../templates/base_template.hpp"
 
-class Mint {
-  constexpr ll mod(ll x) const {
-    if (x < 0) x += MOD;
-    return x >= MOD ? x % MOD : x;
-  }
-
-public:
-  static constexpr ll MOD = 1'000'000'007; // WARN: rmb to tweak
-  ll v;
-  constexpr ll pow(ll p) const {
-    if (!p) return 1;
-    ll ans = pow(p / 2);
-    return mod(p & 1 ? v * mod(ans * ans) : mod(ans * ans));
-  }
-  constexpr ll i() const { return pow(MOD - 2); }
-  constexpr Mint(ll v = 0)
-      : v(mod(v)) {}
-  constexpr Mint(const Mint &x)
-      : v(x.v) {}
-  constexpr Mint &operator++() {
-    v = mod(v + 1);
-    return *this;
-  }
-  constexpr Mint operator++(int) {
-    Mint _ = *this;
-    ++(*this);
-    return _;
-  }
-  constexpr Mint &operator--() {
-    v = mod(v - 1);
-    return *this;
-  }
-  constexpr Mint operator--(int) {
-    Mint _ = *this;
-    --(*this);
-    return _;
-  }
-  constexpr Mint &operator=(const Mint &y) {
-    v = y.v;
-    return *this;
-  }
-  constexpr Mint &operator+=(const Mint &y) {
-    v = mod(v + y.v);
-    return *this;
-  }
-  constexpr Mint &operator-=(const Mint &y) {
-    v = mod(v - y.v);
-    return *this;
-  }
-  constexpr Mint &operator*=(const Mint &y) {
-    v = mod(v * y.v);
-    return *this;
-  }
-  constexpr Mint &operator/=(const Mint &y) {
-    v = mod(v * y.i());
-    return *this;
-  }
-  friend constexpr Mint operator+(Mint x, const Mint &y) {
-    x += y;
-    return x;
-  }
-  friend constexpr Mint operator-(Mint x, const Mint &y) {
-    x -= y;
-    return x;
-  }
-  friend constexpr Mint operator*(Mint x, const Mint &y) {
-    x *= y;
-    return x;
-  }
-  friend constexpr Mint operator/(Mint x, const Mint &y) {
-    x /= y;
-    return x;
-  }
-  friend constexpr bool operator==(const Mint &x, const Mint &y) {
-    return x.v == y.v;
-  }
-  friend constexpr bool operator!=(const Mint &x, const Mint &y) {
-    return x.v != y.v;
-  }
-  friend ostream &operator<<(ostream &os, const Mint &x) { return os << x.v; }
-};
-
-int n;
-
-auto hash = [](vector<vector<int>> &adj) -> array<Mint, 2> {
-  vector subs(n + 1, Mint());
-
-  // WARN: assumes one-indexed nodes
-  auto solve
-      = [&](auto self, int b = 31, int u = 1, int pu = 0, int d = 0) -> Mint {
-    deque<Mint> vs;
-    subs[u]++;
-
-    for (auto v : adj[u]) {
-      if (v == pu) continue;
-      vs.P(subs[v] * self(self, b, v, u, d + 1));
-      subs[u] += subs[v];
-    }
-    sort(A(vs), [&](Mint &x, Mint &y) { return x.v < y.v; });
-
-    vs.push_front(d), vs.push_back(d);
-
-    Mint ans = 0;
-
-    F(i, 0, S(vs)) { ans += vs[i] * Mint(b).pow(i); }
-
-    return ans;
+// NOTE: rooted (AHU): equal ids <=> isomorphic, no collisions;
+//       share `ids` across all trees you want to compare
+int tree_id(const V<V<int>> &adj, int root, map<V<int>, int> &ids) {
+  auto dfs = [&](this auto &&dfs, int u, int p) -> int {
+    V<int> children;
+    for (int v : adj[u])
+      if (v != p) children.P(dfs(v, u));
+    R::sort(children);
+    return ids.try_emplace(children, S(ids)).first->second;
   };
-
-  return { solve(solve, 31), solve(solve, 39) };
-};
+  return dfs(root, -1);
+}
+// NOTE: one or two centroids of a 0-indexed tree
+V<int> centroids(const V<V<int>> &adj) {
+  int n = S(adj);
+  V<int> size(n, 1), res;
+  auto dfs = [&](this auto &&dfs, int u, int p) -> void {
+    int biggest = 0;
+    for (int v : adj[u]) {
+      if (v != p)
+        dfs(v, u), size[u] += size[v], ckmx(biggest, size[v]);
+    }
+    if (2 * max(biggest, n - size[u]) <= n) res.P(u);
+  };
+  dfs(0, -1);
+  return res;
+}
+// NOTE: unrooted trees: equal <=> isomorphic
+V<int> unrooted_id(const V<V<int>> &adj, map<V<int>, int> &ids) {
+  V<int> res;
+  for (int c : centroids(adj)) res.P(tree_id(adj, c, ids));
+  R::sort(res);
+  return res;
+}

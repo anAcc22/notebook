@@ -9,7 +9,6 @@ void lcm_transform(vector<ll>& A, const vector<ll>& primes, ll md) {
     }
   }
 }
-
 void lcm_transform_inv(vector<ll>& A, const vector<ll>& primes, ll md) {
   ll N = A.size();
   N--;

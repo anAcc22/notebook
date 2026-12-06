@@ -1,47 +1,25 @@
 #include "../templates/base_template.hpp"
 
-int l_size, r_size;
-V<ii> matching, edg;
-V<int> lhs, rhs;
-
-int main() {
-  set<ii> seen;
-  set<ii> matching_set(A(matching));
-
-  map<ii, V<ii>> adj;
-  set<int> to_start;
-  V<int> min_cover;
-
-  F(i, 0, l_size) to_start.I(i);
-
-  for (auto [u, v] : edg) {
-    if (matching_set.C({ u, v })) {
-      adj[{ v, 1 }].P({ u, 0 });
-      to_start.X(u);
-    } else {
-      adj[{ u, 0 }].P({ v, 1 });
-    }
-  }
-
-  auto dfs = [&](auto self, int u, int state) -> void {
-    seen.I({ u, state });
-    for (auto [v, nstate] : adj[{ u, state }]) {
-      if (seen.C({ v, nstate })) continue;
-      self(self, v, nstate);
+// NOTE: same `edges` as hopcroft_karp, `match_l` must be MAXIMUM;
+//       returns {cover_l, cover_r}, total size = matching size
+pair<V<int>, V<int>> min_vertex_cover(int lsize, int rsize,
+                                      const V<ii> &edges,
+                                      const V<int> &match_l) {
+  V<V<int>> adj(lsize);
+  for (auto [u, v] : edges) adj[u].P(v);
+  V<int> match_r(rsize, -1), seen_l(lsize), seen_r(rsize);
+  F(u, 0, lsize) if (match_l[u] != -1) match_r[match_l[u]] = u;
+  auto dfs = [&](this auto &&dfs, int u) -> void { // NOTE: u in L
+    seen_l[u] = true;
+    for (int v : adj[u]) { // NOTE: L->R along unmatched edges
+      if (v == match_l[u] || seen_r[v]) continue;
+      seen_r[v] = true;
+      if (int w = match_r[v]; w != -1 && !seen_l[w]) dfs(w); // R->L
     }
   };
-
-  for (auto u : to_start) {
-    if (seen.C({ u, 0 })) continue;
-    dfs(dfs, u, 0);
-  }
-
-  for (auto [u, v] : matching) {
-    if (seen.C({ v, 1 })) {
-      min_cover.P(rhs[v]);
-    }
-    if (!seen.C({ u, 0 })) {
-      min_cover.P(lhs[u]);
-    }
-  }
+  F(u, 0, lsize) if (match_l[u] == -1) dfs(u);
+  V<int> cover_l, cover_r;
+  F(u, 0, lsize) if (!seen_l[u]) cover_l.P(u);
+  F(v, 0, rsize) if (seen_r[v]) cover_r.P(v);
+  return { cover_l, cover_r };
 }

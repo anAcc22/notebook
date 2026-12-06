@@ -1,15 +1,18 @@
 #include "../templates/base_template.hpp"
 
-int block = 250;
-V a, b;
-
-// WARN: assumes zero-indexed queries
-auto query = [](int l, int r) -> ll {
-  ll ans = 0;
-  int bl = l / block, br = r / block;
-  if (bl == br) return reduce(begin(a) + l, begin(a) + r + 1);
-  for (int i = l; i <= (bl + 1) * block - 1; i++) ans += a[i];
-  for (int i = bl + 1; i <= br - 1; i++) ans += b[i];
-  for (int i = br * block; i <= r; i++) ans += a[i];
-  return ans;
+struct Blocks { // NOTE: point add, range sum in O(sqrt(n))
+  int block;
+  V<ll> a, sum;
+  Blocks(const V<ll> &a, int block = 250)
+      : block(block), a(a), sum(S(a) / block + 1) {
+    F(i, 0, S(a)) sum[i / block] += a[i];
+  }
+  void add(int i, ll d) { a[i] += d, sum[i / block] += d; }
+  ll query(int l, int r) { // NOTE: inclusive [l, r]
+    ll ans = 0;
+    while (l <= r && l % block) ans += a[l++];
+    while (l + block - 1 <= r) ans += sum[l / block], l += block;
+    while (l <= r) ans += a[l++];
+    return ans;
+  }
 };

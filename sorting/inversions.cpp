@@ -1,13 +1,18 @@
 #include "../templates/base_template.hpp"
 
-auto merge = [](auto self, V<int> &v, int lb, int rb) -> ll {
-  if (lb == rb) return 0;
-  int mb = (lb + rb) / 2, lp = lb, rp = mb + 1;
-  ll ans = self(self, v, lb, mb) + self(self, v, mb + 1, rb);
-  while (lp <= mb && rp <= rb) {
-    if (v[lp] <= v[rp]) lp++;
-    else ans += mb - lp + 1, rp++;
-  }
-  inplace_merge(B(v) + lb, B(v) + mb + 1, B(v) + rb + 1);
-  return ans;
-};
+// NOTE: #pairs i < j with a[i] > a[j]; sorts `a` as a side effect
+ll inversions(auto &a) {
+  // NOTE: counts inversions in a[l, r) and sorts it
+  auto solve = [&](this auto &&solve, int l, int r) -> ll {
+    if (r - l <= 1) return 0;
+    int m = midpoint(l, r);
+    ll ans = solve(l, m) + solve(m, r);
+    for (int i = l, j = m; j < r; j++) {
+      while (i < m && a[i] <= a[j]) i++;
+      ans += m - i;
+    }
+    inplace_merge(B(a) + l, B(a) + m, B(a) + r);
+    return ans;
+  };
+  return solve(0, S(a));
+}

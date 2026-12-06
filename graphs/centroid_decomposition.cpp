@@ -1,60 +1,39 @@
 #include "../templates/base_template.hpp"
 
-int n;
-
-int main() {
-  // WARN: assumes one-indexed nodes
-  cin >> n;
-  V adj(n + 1, V());
-
-  F(_, 0, n - 1) {
-    int u, v;
-    cin >> u >> v;
-    adj[u].P(v);
-    adj[v].P(u);
+// NOTE: anc[u] = {c, dist(u, c)} for every centroid c whose part
+//       contained u, top level first, ending at {u, 0}; forests ok
+struct CentroidDecomp {
+  const V<V<int>> &adj;
+  V<int> removed, size;
+  V<V<ii>> anc;
+  CentroidDecomp(const V<V<int>> &adj)
+      : adj(adj), removed(S(adj)), size(S(adj)), anc(S(adj)) {
+    F(u, 0, S(adj)) if (!removed[u]) build(u);
   }
-
-  V seen(n + 1), subt(n + 1, 0);
-  V ancestors(n + 1, V<ii>());
-
-  auto build_subt = [&](auto self, int u, int pu) -> int {
-    subt[u] = 1;
-    for (auto v : adj[u]) {
-      if (v == pu || seen[v]) continue;
-      subt[u] += self(self, v, u);
+  int calc_size(int u, int p) {
+    size[u] = 1;
+    for (int v : adj[u]) {
+      if (v != p && !removed[v]) size[u] += calc_size(v, u);
     }
-    return subt[u];
-  };
-
-  // WARN: returns one centroid only (there might be two)
-  auto get_centroid = [&](auto self, int u, int pu, int tree_size) -> int {
-    for (auto v : adj[u]) {
-      if (v == pu || seen[v]) continue;
-      if (2 * subt[v] > tree_size) return self(self, v, u, tree_size);
+    return size[u];
+  }
+  int find_centroid(int u, int p, int total) {
+    for (int v : adj[u]) {
+      if (v != p && !removed[v] && 2 * size[v] > total)
+        return find_centroid(v, u, total);
     }
     return u;
-  };
-
-  auto build_ancestor
-      = [&](auto self, int u, int pu, int centroid, int cur_d = 1) -> void {
-    for (auto v : adj[u]) {
-      if (v == pu || seen[v]) continue;
-      self(self, v, u, centroid, cur_d + 1);
+  }
+  void add_dist(int u, int p, int c, int d) {
+    anc[u].P({ c, d });
+    for (int v : adj[u]) {
+      if (v != p && !removed[v]) add_dist(v, u, c, d + 1);
     }
-    ancestors[u].P({ centroid, cur_d });
-  };
-
-  auto centroid_decomp = [&](auto self, int init = 1) -> void {
-    int centroid
-        = get_centroid(get_centroid, init, 0, build_subt(build_subt, init, 0));
-    for (auto v : adj[centroid]) {
-      if (seen[v]) continue;
-      build_ancestor(build_ancestor, v, centroid, centroid);
-    }
-    seen[centroid] = true;
-    for (auto v : adj[centroid]) {
-      if (seen[v]) continue;
-      self(self, v);
-    }
-  };
-}
+  }
+  void build(int u) {
+    int c = find_centroid(u, -1, calc_size(u, -1));
+    add_dist(c, -1, c, 0), removed[c] = true;
+    for (int v : adj[c])
+      if (!removed[v]) build(v);
+  }
+};
