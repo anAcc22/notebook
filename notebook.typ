@@ -5,7 +5,7 @@
   #counter(page).display("1")
 ])
 #set columns(gutter: 5pt)
-#set text(font: "Alegreya", size: 8pt)
+#set text(font: "Alegreya", size: 7pt)
 #set raw(theme: "themes/Lazy.tmTheme")
 #set heading(numbering: "1.")
 

@@ -21,25 +21,23 @@ bool is_prime(ll n) {
   }
   return true;
 }
-ll rho(ll n) {
-    ll x = 0, y = 0, t = 30, prd = 2, i = 1, q;
-    auto f = [&](ll x) { return modmul(x, x, n) + i; };
-    while (t++ % 40 || __gcd(prd, n) == 1) {
-        if (x == y)
-            x = ++i, y = f(x);
-        if ((q = modmul(prd, max(x, y) - min(x, y), n)))
-            prd = q;
-        x = f(x), y = f(f(y));
-    }
-    return __gcd(prd, n);
+ll rho(ll n) { // NOTE: returns a nontrivial divisor of composite n
+  ll x = 0, y = 0, t = 30, prd = 2, i = 1, q;
+  auto f = [&](ll x) { return modmul(x, x, n) + i; };
+  while (t++ % 40 || gcd(prd, n) == 1) {
+    if (x == y) x = ++i, y = f(x);
+    if ((q = modmul(prd, max(x, y) - min(x, y), n))) prd = q;
+    x = f(x), y = f(f(y));
+  }
+  return gcd(prd, n);
 }
-vector<ll> factor(ll n) {
-    if (n == 1)
-        return {};
-    if (is_prime(n))
-        return {n};
-    ll x = rho(n);
-    auto l = factor(x), r = factor(n / x);
-    l.insert(l.end(), all(r));
-    return l;
+// NOTE: with multiplicity, ascending; factor(1) = {}
+V<ll> factor(ll n) {
+  if (n == 1) return {};
+  if (is_prime(n)) return { n };
+  ll d = rho(n);
+  auto res = factor(d), other = factor(n / d);
+  res.insert(E(res), A(other));
+  R::sort(res);
+  return res;
 }
