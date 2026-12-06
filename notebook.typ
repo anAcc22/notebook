@@ -1082,6 +1082,10 @@ about 3 times slower. Leave out `m` to get exact results (if they fit in `ll`).
 
 #sourcefile(CONVOLUTION_COLOR, "convolution/ntt.cpp", showrange: (3, INFI))
 
+=== Power Series Operations
+
+#sourcefile(CONVOLUTION_COLOR, "convolution/power_series_ops.cpp", showrange: (3, INFI))
+
 === Usage Tips
 
 _Counting pair sums:_ square the frequency polynomial. The counts can exceed
