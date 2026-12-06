@@ -1477,6 +1477,16 @@ _squared_ distance. Points are `ii = {x, y}`.
 
 #sourcefile(MATH_COLOR, "math/closest_pair.cpp", showrange: (3, INFI))
 
+=== Polygon Center
+Center of Mass of Polygon. $O(n)$
+
+#sourcefile(MATH_COLOR, "math/polygoncenter.cpp", showrange: (1, INFI))
+
+=== Polygon Cut
+Return Polygon with left side w.r.t. directed segment s->e removed. $O(n)$
+
+#sourcefile(MATH_COLOR, "math/polygoncut.cpp", showrange: (1, INFI))
+
 === k-d Tree
 
 Nearest neighbour queries, in any number of dimensions `D`. The points are split
