@@ -1511,6 +1511,11 @@ In the future, try adding line/line intersections, line/circle intersections, su
 
 #sourcefile(MATH_COLOR, "math/geometry_tools.cpp", showrange: (36, 168))
 
+=== Circle Tools
+
+Should be linear in input size; pseudocode only.
+#sourcefile(MATH_COLOR, "math/circle.cpp", showrange: (1, INFI))
+
 === Minimum Enclosing Circle
 
 Expected $O(n)$ time.
